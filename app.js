@@ -466,7 +466,7 @@ function practiceSync() {
   const endpoint = 'https://chokey-practice-wa353.bunny.run';
   const prefix = 'chokey.02.', queue = prefix+'pending.';
   const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
-  const ticket = location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
+  let ticket = location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
   if (ticket) history.replaceState(null,'',location.pathname+location.search);
   let enabled=false, problem='', active=null, origin, sending=false, retry, wait=5000;
   const pending = () => Object.keys(localStorage).filter(k=>k.startsWith(queue));
@@ -491,7 +491,7 @@ function practiceSync() {
   }
   function show(){
     $('syncState').textContent=problem || (enabled?'연결됨':'기기에만 저장');
-    $('linkDevice').hidden=enabled || !ticket;
+    $('linkDevice').hidden=enabled || !ticket || problem==='연결 중…';
     $('unlink').hidden=$('retry').hidden=!enabled;
     $('syncInfo').textContent=enabled?'이 브라우저에서 연습한 기록만 동기화해요.':
       ticket?'이전에 남은 연습 결과와 연결 후의 연습 기록을 Bunny로 보냅니다.':'연결하려면 이 브라우저에서 개인용 QR을 여세요.';
@@ -541,7 +541,8 @@ function practiceSync() {
     }finally{sending=false;show()}
   }
   $('linkDevice').onclick=async()=>{
-    if(!ticket || enabled || start!==null && end===null)return;
+    if(!ticket || enabled)return;
+    problem='연결 중…';show();
     $('linkDevice').disabled=true;
     try{
       // A lost response can be retried with the same locally generated key.
@@ -550,7 +551,7 @@ function practiceSync() {
       await send('/pair',credential,JSON.stringify({ticket}));
       put('device',credential);
       localStorage.removeItem(prefix+'draft');
-      enabled=true; problem='';
+      ticket=null; enabled=true; problem='';
       migrate(); flush();
     }catch(e){problem=e.message==='401'?'사용했거나 만료된 QR입니다':'연결을 확인하고 다시 시도하세요'}
     finally{$('linkDevice').disabled=false;show()}
@@ -571,7 +572,7 @@ function practiceSync() {
     if(!enabled || end!==null || !bank.includes(sentences[idx]))return;
     const now=performance.now();
     if(!active){
-      if(start!==null && press>1)return;
+      if(start!=null && press>0)return;
       origin=now;
       active={id:random(16),version:'02',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
@@ -611,6 +612,19 @@ function practiceSync() {
     if(enabled)migrate();
   }catch{storageError()}
   show();
-  if(ticket)$('record').click();
+  function connectFromQR(){
+    if(!ticket)return;
+    $('record').click();
+    if(!enabled)$('linkDevice').onclick();
+    else ticket=null;
+  }
+  addEventListener('hashchange',()=>{
+    const value=location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
+    if(!value)return;
+    history.replaceState(null,'',location.pathname+location.search);
+    ticket=value;
+    connectFromQR();
+  });
+  connectFromQR();
   return {finish,event,show};
 }
