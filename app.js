@@ -94,7 +94,12 @@ function draw() {
     box.append(curSpan);
   }
   box.scrollTop = box.scrollHeight;
-  box.classList.toggle('bad', cur.length > 1 && !goal.startsWith(cur.slice(0, -1)));
+
+  const expected = goal.split(' ');
+  const wrong = mode === 'big16'
+    ? committed.some(({word}, i) => word !== expected[i])
+    : cur.length > 1 && !goal.startsWith(cur.slice(0, -1));
+  box.classList.toggle('bad', wrong);
   $('state').textContent = end !== null ? '완료!' : direct ? '직접 입력 중' : (start === null ? '준비' : '입력 중');
   historyLine(); renderCands(); stats();
 }
@@ -332,7 +337,32 @@ const modes = Object.keys(names);
 const bank = [
   '오늘 날씨가 좋아', '점심 먹고 걸을까', '지금 가는 중이야', '다음 주에 만나요', '시간 되면 알려줘', '집에 가서 전화할게',
   '내일 몇 시에 볼까', '사진 한 장 보내줘', '조금만 기다려 줘', '저녁에 다시 연락할게', '근처에 카페 있어', '주말에 같이 가자',
-  '오늘 점심은 뭐 먹지', '커피 한 잔 마실까', '도착하면 전화해 줘', '바람이 많이 불어', '오늘도 좋은 하루', '이따 다시 볼게'
+  '오늘 점심은 뭐 먹지', '커피 한 잔 마실까', '도착하면 전화해 줘', '바람이 많이 불어', '오늘도 좋은 하루', '이따 다시 볼게',
+  // Keep sentence indices stable across releases. New prompts go at the end.
+  '내일 같이 걸을까', '오늘 저녁에 만날까', '이번 주말에 만나요',
+  '다음 주에 시간 되면 알려줘', '어디 가는 중이야', '오늘 사진 보내줘',
+  '내일 점심 먹고 볼까', '이따 집에 가서 연락할게', '도착하면 알려줘',
+  '저녁에 커피 마실까', '우리 내일 만나자', '지금 어디 있어',
+  '오늘 날이 정말 좋아', '우리 같이 산책 하자', '주말에 뭐 먹지',
+  '지금 학교 가는 중이야', '내일은 바람이 많이 불어', '나 먼저 가서 볼게',
+  '시간 되면 전화해 줘', '점심 먹고 카페 가자', '우리 다음에 같이 가요',
+  '이따 다시 전화할게', '나 지금 집에 왔어', '오늘 몇 시에 만날까',
+  '저녁에 같이 걸을까', '지금 바로 전화할게', '내일은 뭐 먹지',
+  '내일은 몇 시에 와요', '이따 다시 전화해 줘', '사진 두 장 보내줘',
+  '이번 주에 같이 만나요', '다음에 커피 한 잔 하자', '집에 가서 다시 볼게',
+  '나 지금 가고 있어', '점심 먹고 전화할게', '다음 주에 어디 가요',
+  '오늘 날씨는 정말 좋아', '지금 집으로 가는 중이야', '시간 되면 같이 걸을까',
+  '근처에 가서 연락할게', '주말에 같이 볼까', '주말에 커피 마실까',
+  '우리 몇 시쯤 만날까', '내일 사진 다시 보내줘', '저녁에 시간 되면 연락할게',
+  '오늘 많이 고마워', '언제 집에 와요', '근처에 좋은 카페 있어',
+  '조금만 기다려요', '지금 어디 가요', '오늘 점심 먹고 만나자',
+  '이따 전화할게', '같이 가서 볼까', '이번 주말에 만날까',
+  '오늘도 날씨가 좋아요', '다음에 다시 만나요', '지금 시간 되면 알려주세요',
+  '사진 다시 한 장 보내줘', '내일 저녁에 같이 가자', '우리 점심은 뭐 먹지',
+  '도착하면 바로 연락할게', '저녁에 뭐 먹지', '나 이제 가는 중이야',
+  '시간 되면 카페 가자', '이따 한 번 볼게', '내일은 어디 가요',
+  '집에 가서 다시 전화할게', '곧 전화할게', '학교 근처에 카페 있어요',
+  '지금 다시 보내줘', '다음에 같이 걸을까', '오늘 저녁에 산책 하자'
 ];
 const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
   +'다음 주에 주말에 이번 다음에 만나요 만나자 만날까 같이 가자 가요 시간 되면 알려줘 알려주세요 전화할게 연락할게 전화해 '
@@ -367,15 +397,18 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
   commitBig12(word, choices, now);
 }
 const storageKey = 'chokey.web01';
-let scores = {}, batch = [], idx = 0;
+let scores = {}, batch = [], idx = 0, familiar = [];
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.scores && saved.batch?.length === 6 && saved.batch.every(s => bank.includes(s))) {
-    scores = saved.scores; batch = saved.batch; idx = saved.idx;
+    scores = saved.scores; batch = saved.batch;
+    idx = Number.isInteger(saved.idx) && saved.idx>=0 && saved.idx<6 ? saved.idx : 0;
+    // Old builds did not retain the original mix. Never infer it after completion.
+    if(Array.isArray(saved.familiar) && saved.familiar.length===6) familiar=saved.familiar;
   }
 } catch {}
 function save() {
-  try { localStorage.setItem(storageKey,JSON.stringify({scores,batch,idx})); } catch {}
+  try { localStorage.setItem(storageKey,JSON.stringify({scores,batch,idx,familiar})); } catch {}
 }
 const key = (s,m) => JSON.stringify([s,m]);
 const scoreKey = m => key(sentences[idx],m);
@@ -392,6 +425,7 @@ function round() {
   const old = shuffle(bank.filter(done)), fresh = shuffle(bank.filter(s => !done(s)));
   const count = Math.min(old.length,Math.max(3,6-fresh.length));
   batch = shuffle([...old.slice(0,count), ...fresh.slice(0,6-count)]);
+  familiar = batch.map(done);
   idx = 0; save(); return batch;
 }
 let sentences = batch.length ? batch : round();
@@ -409,9 +443,9 @@ function reset(reason='reset') {
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
   for (const m of modes) $('m-'+m).classList.toggle('on',m===mode);
-  $('tip').textContent = ({big16:'후보가 없으면 직접 입력하세요. 연습 터치 전송은 기록에서 설정해요.',
+  $('tip').textContent = ({big16:'후보가 없으면 직접 입력하세요. 기록에서 자동 전송을 설정해요.',
     samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
-  $('count').textContent = '연습 문장 '+(idx+1)+' / 6';
+  $('count').textContent = (familiar.length ? (familiar[idx]?'복습':'신규') : '연습 문장')+' '+(idx+1)+' / 6';
   $('target').textContent = sentences[idx];
   $('skip').textContent = idx === 5 ? '다음 묶음' : '다음 문장';
   renderPad(); draw();
@@ -431,7 +465,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.2 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.3 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -567,7 +601,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.2',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.3',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
