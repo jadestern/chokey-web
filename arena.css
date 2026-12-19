@@ -63,13 +63,6 @@ aside{flex:none;background:#161e24;border-top:1px solid #26323b;padding:6px 6px 
 .pad.chord button.sp{grid-column:span 3;font-size:15px}
 .pad.chord button.fn{font-size:15px}
 
-/* 3. 엄지 최소 이동 7열 배열 */
-.pad.opt{grid-template-columns:repeat(7,1fr)}
-.pad.opt button{height:clamp(48px,7.6dvh,64px);font-size:20px}
-.pad.opt button.home{outline:1.5px solid #59bfa7}
-.pad.opt button.sp{grid-column:span 3;font-size:15px}
-.pad.opt button.fn{font-size:15px}
-
 /* 12키 수정 시 자동 전환되는 삼성식 8열 단모음 */
 .pad.danmoum{grid-template-columns:repeat(8,1fr);gap:4px}
 .pad.danmoum button{height:clamp(46px,7.4dvh,60px);font-size:19px}

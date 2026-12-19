@@ -291,69 +291,33 @@ function renderPad() {
   pad.className = 'pad ' + mode;
   if (direct || mode === 'samsung') { renderSamsung(pad); return; }
 
-  if (mode === 'big16') {
-    for (const item of BIG16) {
-      const b = document.createElement('button');
-      b.textContent = item.label;
-      if (item.v) b.className = 'v';
-      b.onpointerdown = e => { e.preventDefault(); b.classList.add('down'); pressBig12(item.c, e); };
-      b.onpointerup = b.onpointercancel = b.onpointerleave = () => b.classList.remove('down');
-      pad.append(b);
-    }
-    const delBtn = document.createElement('button');
-    delBtn.textContent = '⌫'; delBtn.className = 'fn';
-    attachRepeat(delBtn, e => pressBig12('⌫', e));
-    pad.append(delBtn);
-
-    const sp = document.createElement('button');
-    sp.textContent = '스페이스 · 확정'; sp.className = 'fn sp';
-    sp.onpointerdown = e => { e.preventDefault(); sp.classList.add('down'); pressBig12(' ', e); };
-    sp.onpointerup = sp.onpointercancel = sp.onpointerleave = () => sp.classList.remove('down');
-    pad.append(sp);
-
-    const nx = document.createElement('button');
-    nx.textContent = '직접 입력'; nx.className = 'fn';
-    nx.onclick = openDirect;
-    pad.append(nx);
-    return;
+  for (const item of BIG16) {
+    const b = document.createElement('button');
+    b.textContent = item.label;
+    if (item.v) b.className = 'v';
+    b.onpointerdown = e => { e.preventDefault(); b.classList.add('down'); pressBig12(item.c, e); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = () => b.classList.remove('down');
+    pad.append(b);
   }
+  const delBtn = document.createElement('button');
+  delBtn.textContent = '⌫'; delBtn.className = 'fn';
+  attachRepeat(delBtn, e => pressBig12('⌫', e));
+  pad.append(delBtn);
 
+  const sp = document.createElement('button');
+  sp.textContent = '스페이스 · 확정'; sp.className = 'fn sp';
+  sp.onpointerdown = e => { e.preventDefault(); sp.classList.add('down'); pressBig12(' ', e); };
+  sp.onpointerup = sp.onpointercancel = sp.onpointerleave = () => sp.classList.remove('down');
+  pad.append(sp);
 
-  const home = new Set(['ㅇ','ㄱ','ㄴ','ㅓ','ㅏ','ㅣ']);
-  const optRows = [
-    ['ㅂ','ㄷ','ㅈ','ㅎ','ㅐ','ㅗ','ㅔ'],
-    ['ㅁ','ㄴ','ㅇ','ㄱ','ㅓ','ㅏ','ㅣ'],
-    ['ㅍ','ㅌ','ㄹ','ㅅ','ㅜ','ㅡ','⌫'],
-    ['ㅋ','ㅊ',' ','다음']
-  ];
-  for (const row of optRows) {
-    for (const k of row) {
-      const b = document.createElement('button');
-      if (k === '다음') {
-        b.textContent = '다음'; b.className = 'fn'; b.style.gridColumn = 'span 2';
-        b.onclick = next;
-        pad.append(b);
-        continue;
-      }
-      b.textContent = k === ' ' ? '스페이스' : k;
-      const cls = [];
-      if (k === ' ') cls.push('fn', 'sp');
-      else if (k === '⌫') cls.push('fn');
-      else if (V.includes(k)) cls.push('v');
-      if (home.has(k)) cls.push('home');
-      b.className = cls.join(' ');
-      if (k === '⌫') attachRepeat(b, e => pressJamo('⌫', e));
-      else {
-        b.onpointerdown = e => { e.preventDefault(); b.classList.add('down'); pressJamo(k, e); };
-        b.onpointerup = b.onpointercancel = b.onpointerleave = () => b.classList.remove('down');
-      }
-      pad.append(b);
-    }
-  }
+  const nx = document.createElement('button');
+  nx.textContent = '직접 입력'; nx.className = 'fn';
+  nx.onclick = openDirect;
+  pad.append(nx);
 }
 
 const $ = id => document.getElementById(id);
-const names = {big16:'16키',opt:'7열',samsung:'단모음'};
+const names = {big16:'16키',samsung:'단모음'};
 const modes = Object.keys(names);
 const bank = [
   '오늘 날씨가 좋아', '점심 먹고 걸을까', '지금 가는 중이야', '다음 주에 만나요', '시간 되면 알려줘', '집에 가서 전화할게',
@@ -427,7 +391,7 @@ function reset() {
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
   for (const m of modes) $('m-'+m).classList.toggle('on',m===mode);
   $('tip').textContent = ({big16:'기기 내 예시 사전으로 예측해요. 원하는 단어가 없으면 직접 입력하세요.',
-    opt:'초록 테두리는 엄지손가락의 기본 위치예요.',samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
+    samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
   $('count').textContent = '연습 문장 '+(idx+1)+' / 6';
   $('target').textContent = sentences[idx];
   $('skip').textContent = idx === 5 ? '다음 묶음' : '다음 문장';
@@ -448,7 +412,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 01 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 01.1 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
