@@ -402,7 +402,12 @@ function showCombinations(box){
     b.textContent=w;
     b.setAttribute('aria-label','조합 선택 '+w);
     box.append(b);
-    if(box.scrollWidth>box.clientWidth+1){b.remove();break}
+    // Retry the same candidates in a tighter row before dropping one.
+    // Removing this button also restores normal spacing via :has().
+    if(box.scrollWidth>box.clientWidth+1){
+      b.classList.add('compact');
+      if(box.scrollWidth>box.clientWidth+1){b.remove();break}
+    }
     const rank=visible.push(w);
     b.onpointerdown=e=>{
       e.preventDefault();
@@ -538,7 +543,9 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
   if (end !== null) return;
   if (source !== 'space') hit('후보', e, now);
   sync.event(3,source==='space'?0:1,cands.indexOf(word)+1);
-  commitBig12(word, choices, now);
+  // Keep the other visible predictions as alternatives after one backspace.
+  // The selected word still seeds direct editing and the next deletion.
+  commitBig12(word, cands.includes(word) ? cands.slice() : choices, now);
 }
 const storageKey = 'chokey.web01';
 let scores = {}, batch = [], idx = 0, familiar = [];
@@ -623,7 +630,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.9 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.10 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -703,6 +710,8 @@ function practiceSync() {
       headers:{'Content-Type':'application/json'},body});
     if(response.status!==204)throw Error(String(response.status));
   }
+  // Keep rejected bodies on this device. Recheck them on manual retry or reload.
+  const rejected=new Set();
   async function flush(){
     if(!enabled || sending)return;
     clearTimeout(retry);
@@ -710,14 +719,24 @@ function practiceSync() {
     try{
       for (const k of pending()){
         if(!enabled || stored('off'))return;
+        if(rejected.has(k))continue;
         const body=localStorage.getItem(k);
         if(!body)continue;
-        await send('/practice',body);
+        try{
+          await send('/practice',body);
+        }catch(e){
+          if(!['400','413','422'].includes(e.message))throw e;
+          rejected.add(k);
+          continue;
+        }
         localStorage.removeItem(k);
         put('last',new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
       }
-      problem=''; wait=5000;
-      if(pending().length)retry=setTimeout(flush,200);
+      const remaining=pending();
+      const held=remaining.filter(k=>rejected.has(k)).length;
+      problem=enabled && held ? '전송 보류 '+held+'건 · 기기에 보관 중' : '';
+      wait=5000;
+      if(enabled && remaining.length>held)retry=setTimeout(flush,200);
     }catch(e){
       if(enabled){
         problem=/^4/.test(e.message)?'전송할 수 없는 기록이 있어요':'기기에 보관 중';
@@ -746,7 +765,7 @@ function practiceSync() {
     show();
     if(enabled)flush();
   });
-  $('retry').onclick=flush;
+  $('retry').onclick=()=>{ rejected.clear(); flush(); };
   $('record').onclick=()=>{
     paused=performance.now();
     show();$('records').showModal();
@@ -759,7 +778,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.9',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.10',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
