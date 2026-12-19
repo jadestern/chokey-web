@@ -409,7 +409,7 @@ function reset(reason='reset') {
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
   for (const m of modes) $('m-'+m).classList.toggle('on',m===mode);
-  $('tip').textContent = ({big16:'기기 내 예시 사전으로 예측해요. 원하는 단어가 없으면 직접 입력하세요.',
+  $('tip').textContent = ({big16:'후보가 없으면 직접 입력하세요. 연습 터치 전송은 기록에서 설정해요.',
     samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
   $('count').textContent = '연습 문장 '+(idx+1)+' / 6';
   $('target').textContent = sentences[idx];
@@ -431,7 +431,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.2 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -461,13 +461,11 @@ function historyLine() {
   }).join('   /   ');
 }
 
-// WEB 02. Only paired, prompted exercises enter the upload queue.
+// WEB 02. Single-user practice. No account or device enrollment.
 function practiceSync() {
   const endpoint = 'https://chokey-practice-wa353.bunny.run';
   const prefix = 'chokey.02.', queue = prefix+'pending.';
   const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
-  let ticket = location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
-  if (ticket) history.replaceState(null,'',location.pathname+location.search);
   let enabled=false, problem='', active=null, origin, sending=false, retry, wait=5000;
   const pending = () => Object.keys(localStorage).filter(k=>k.startsWith(queue));
   const stored = k=>localStorage.getItem(prefix+k);
@@ -490,16 +488,16 @@ function practiceSync() {
     put('migrated','1');
   }
   function show(){
-    $('syncState').textContent=problem || (enabled?'연결됨':'기기에만 저장');
-    $('linkDevice').hidden=enabled || !ticket || problem==='연결 중…';
+    $('syncState').textContent=problem || (enabled?'자동 동기화 중':'기기에만 저장');
+    $('linkDevice').hidden=enabled;
     $('unlink').hidden=$('retry').hidden=!enabled;
     $('syncInfo').textContent=enabled?'이 브라우저에서 연습한 기록만 동기화해요.':
-      ticket?'이전에 남은 연습 결과와 연결 후의 연습 기록을 Bunny로 보냅니다.':'연결하려면 이 브라우저에서 개인용 QR을 여세요.';
+      '자동 동기화를 끄면 새 연습은 이 기기에서만 확인할 수 있어요.';
     $('record').textContent='기록';
     try{
       const n=pending().length;
       if(enabled){
-        $('record').textContent=n?'기록 · '+n:'기록 ✓';
+        $('record').textContent=n?'기록 · '+n:'기록 자동';
         $('syncInfo').textContent='전송 대기 '+n+'건'+(stored('last')?' · 최근 동기화 '+stored('last'):'');
       }
       const counts=modes.map(m=>bank.filter(s=>scores[key(s,m)]).length);
@@ -507,10 +505,10 @@ function practiceSync() {
     }catch{}
   }
   function storageError(){problem='저장 공간을 확인해 주세요';show()}
-  async function send(path,credential,body){
+  async function send(path,body){
     const response=await fetch(endpoint+path,{method:'POST',credentials:'omit',redirect:'error',
       referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+credential},body});
+      headers:{'Content-Type':'application/json'},body});
     if(response.status!==204)throw Error(String(response.status));
   }
   async function flush(){
@@ -518,13 +516,11 @@ function practiceSync() {
     clearTimeout(retry);
     sending=true;
     try{
-      const credential=stored('device');
-      if(!credential){ enabled=false; return; }
       for (const k of pending()){
-        if(!enabled || stored('device')!==credential)return;
+        if(!enabled || stored('off'))return;
         const body=localStorage.getItem(k);
         if(!body)continue;
-        await send('/practice',credential,body);
+        await send('/practice',body);
         localStorage.removeItem(k);
         put('last',new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
       }
@@ -532,7 +528,7 @@ function practiceSync() {
       if(pending().length)retry=setTimeout(flush,200);
     }catch(e){
       if(enabled){
-        problem=e.message==='401'?'기기 등록을 확인하세요':'기기에 보관 중';
+        problem=/^4/.test(e.message)?'전송할 수 없는 기록이 있어요':'기기에 보관 중';
         if(!/^4/.test(e.message)){
           retry=setTimeout(flush,wait);
           wait=Math.min(300000,wait*2);
@@ -540,27 +536,24 @@ function practiceSync() {
       }
     }finally{sending=false;show()}
   }
-  $('linkDevice').onclick=async()=>{
-    if(!ticket || enabled)return;
-    problem='연결 중…';show();
-    $('linkDevice').disabled=true;
+  $('linkDevice').onclick=()=>{
     try{
-      // A lost response can be retried with the same locally generated key.
-      const credential=stored('draft')||random(24);
-      put('draft',credential);
-      await send('/pair',credential,JSON.stringify({ticket}));
-      put('device',credential);
-      localStorage.removeItem(prefix+'draft');
-      ticket=null; enabled=true; problem='';
-      migrate(); flush();
-    }catch(e){problem=e.message==='401'?'사용했거나 만료된 QR입니다':'연결을 확인하고 다시 시도하세요'}
-    finally{$('linkDevice').disabled=false;show()}
+      localStorage.removeItem(prefix+'off');
+      enabled=true;problem='';
+      migrate();show();flush();
+    }catch{storageError()}
   };
   $('unlink').onclick=()=>{
     enabled=false;active=null;problem='';clearTimeout(retry);
-    localStorage.removeItem(prefix+'device');
-    show();
+    try{put('off','1');show()}catch{storageError()}
   };
+  addEventListener('storage',e=>{
+    if(e.key!==prefix+'off')return;
+    enabled=!e.newValue;
+    if(!enabled)active=null;
+    show();
+    if(enabled)flush();
+  });
   $('retry').onclick=flush;
   $('record').onclick=()=>{
     paused=performance.now();
@@ -574,7 +567,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.2',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
@@ -595,7 +588,7 @@ function practiceSync() {
     active=null;
     Object.assign(row,{outcome,ms:start===null?0:Math.max(0,Math.round(now-start)),n:press,del});
     try{
-      if(stored('device')){
+      if(!stored('off')){
         put('pending.'+row.id,JSON.stringify(row));
         show();
         if(outcome!=='exit')flush();
@@ -607,24 +600,11 @@ function practiceSync() {
   addEventListener('pageshow',flush);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
   try{
+    if(location.hash.startsWith('#pair='))history.replaceState(null,'',location.pathname+location.search);
+    enabled=!stored('off');
     legacy();
-    enabled=!!stored('device');
     if(enabled)migrate();
   }catch{storageError()}
   show();
-  function connectFromQR(){
-    if(!ticket)return;
-    $('record').click();
-    if(!enabled)$('linkDevice').onclick();
-    else ticket=null;
-  }
-  addEventListener('hashchange',()=>{
-    const value=location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
-    if(!value)return;
-    history.replaceState(null,'',location.pathname+location.search);
-    ticket=value;
-    connectFromQR();
-  });
-  connectFromQR();
   return {finish,event,show};
 }
