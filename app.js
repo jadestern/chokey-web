@@ -331,6 +331,52 @@ function renderPad() {
   pad.append(nx);
 }
 
+const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
+  +'다음 주에 주말에 이번 다음에 만나요 만나자 만날까 같이 가자 가요 시간 되면 알려줘 알려주세요 전화할게 연락할게 전화해 '
+  +'나 너 네 응 아니 잘 어디 지금 저는 곧 바로 왔어 중이야 집에 가서 집으로 가고 있어 있어요 이따 조금만 기다려 기다려요 줘 '
+  +'몇 시에 시쯤 한 두 번 장 잔 사진 보내줘 보내 줘요 저녁에 저녁 다시 근처에 근처 카페 커피 밥 먹고 먹지 먹자 뭐 마실까 '
+  +'점심 점심은 걸을까 볼게 볼까 좋은 하루 도착하면 도착 바람이 불어 공원 산책 하자 언제 와요 나중에').split(/\s+/));
+const dictionary = [...vocab].map(word => [word,encode16(word)]);
+function predict() {
+  cands = code ? dictionary.filter(([,s]) => s.startsWith(code))
+    .sort((a,b) => a[1].length - b[1].length).slice(0,4).map(([word]) => word) : [];
+  checkDone(performance.now());
+  draw();
+}
+// Frozen after WEB 02.3. Never feed these lists to the predictor.
+// Append-only IDs. Columns: new combination, unseen word, unseen inflected form.
+const unseen = [
+  ['내일 같이 가요', '내일 영화 볼까', '내일 몇 시에 만날래'],
+  ['우리 오늘 만날까', '지금 버스 기다려', '학교 가는 길이야'],
+  ['점심 먹고 산책 하자', '지금 지하철 기다려', '집에 잘 도착했어'],
+  ['저녁에 다시 전화할게', '저녁에 치킨 먹고 가자', '저녁에 다시 전화할까'],
+  ['지금 어디 있어요', '지금 사무실 근처에 있어', '지금 어디 계세요'],
+  ['사진 다시 보내줘', '주소 다시 보내줘', '사진 잘 받았어'],
+  ['오늘 저녁에 걸을까', '오늘 저녁에 수영 가자', '오늘 저녁에 걸을래'],
+  ['다음 주에 같이 가자', '다음 주에 병원 가요', '다음 주에 시간 어때'],
+  ['이따 집에 가서 볼게', '이따 편의점 가자', '이따 집에서 볼게'],
+  ['시간 되면 같이 가요', '시간 되면 여기 와요', '시간 되면 알려줄래'],
+  ['점심은 뭐 먹지', '국수 먹고 가자', '점심 뭐 먹을까'],
+  ['지금 바로 연락할게', '지금 회의 중이야', '지금 바로 갈게'],
+  ['커피 한 잔 하자', '차 한 잔 마실까', '커피 한 잔 마실래'],
+  ['우리 내일 어디 가요', '우리 내일 바다 가자', '우리 내일 어디 갈까'],
+  ['날씨가 정말 좋아요', '오늘 하늘 정말 좋아', '오늘 날씨가 좋네'],
+  ['나 지금 가는 중이야', '나 택시 기다려', '나 지금 출발했어'],
+  ['주말에 몇 시에 볼까', '주말에 시장 가자', '주말에 몇 시에 볼래'],
+  ['지금 집에 가고 있어', '지금 운동 중이야', '지금 집에 가려고'],
+  ['오늘도 많이 고마워', '오늘 간식 고마워', '오늘도 정말 고마웠어'],
+  ['언제 다시 만날까', '언제 서울 와요', '언제 다시 만날까요'],
+  ['조금만 기다려 줘요', '근처에 약국 있어', '조금만 기다려줄래'],
+  ['내일은 같이 가자', '내일은 등산 가자', '내일은 같이 가볼까'],
+  ['도착하면 다시 전화해 줘', '도착하면 문자 줘', '도착하면 연락해'],
+  ['오늘 카페 가자', '오늘 도서관 가자', '오늘 카페 갈래'],
+  ['내일 점심 먹고 만날까', '내일 공항 가요', '내일 점심 먹을래'],
+  ['이따 커피 마실까', '이따 빵 먹고 가자', '이따 커피 마시자'],
+  ['나 먼저 가요', '나 식당 가는 중이야', '나 먼저 갈게요'],
+  ['다음에 사진 보내줘', '다음에 영상 보내줘', '다음에 사진 보내줄게'],
+  ['오늘 저녁에 볼까', '오늘 저녁에 야구 볼까', '오늘 저녁에 보자'],
+  ['우리 어디 가서 먹지', '우리 같이 여행 가자', '우리 같이 가볼래']
+];
 const $ = id => document.getElementById(id);
 const names = {big16:'16키',samsung:'단모음'};
 const modes = Object.keys(names);
@@ -364,18 +410,8 @@ const bank = [
   '집에 가서 다시 전화할게', '곧 전화할게', '학교 근처에 카페 있어요',
   '지금 다시 보내줘', '다음에 같이 걸을까', '오늘 저녁에 산책 하자'
 ];
-const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
-  +'다음 주에 주말에 이번 다음에 만나요 만나자 만날까 같이 가자 가요 시간 되면 알려줘 알려주세요 전화할게 연락할게 전화해 '
-  +'나 너 네 응 아니 잘 어디 지금 저는 곧 바로 왔어 중이야 집에 가서 집으로 가고 있어 있어요 이따 조금만 기다려 기다려요 줘 '
-  +'몇 시에 시쯤 한 두 번 장 잔 사진 보내줘 보내 줘요 저녁에 저녁 다시 근처에 근처 카페 커피 밥 먹고 먹지 먹자 뭐 마실까 '
-  +'점심 점심은 걸을까 볼게 볼까 좋은 하루 도착하면 도착 바람이 불어 공원 산책 하자 언제 와요 나중에').split(/\s+/));
-const dictionary = [...vocab].map(word => [word,encode16(word)]);
-function predict() {
-  cands = code ? dictionary.filter(([,s]) => s.startsWith(code))
-    .sort((a,b) => a[1].length - b[1].length).slice(0,4).map(([word]) => word) : [];
-  checkDone(performance.now());
-  draw();
-}
+const originalCount = bank.length;
+bank.push(...unseen.flat());
 const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
 function hit(k, e, now) {
   sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
@@ -422,9 +458,17 @@ function shuffle(list) {
 }
 function round() {
   const done = s => modes.some(m => scores[key(s,m)]);
-  const old = shuffle(bank.filter(done)), fresh = shuffle(bank.filter(s => !done(s)));
-  const count = Math.min(old.length,Math.max(3,6-fresh.length));
-  batch = shuffle([...old.slice(0,count), ...fresh.slice(0,6-count)]);
+  const old = shuffle(bank.filter(done));
+  const pools = [0,1,2].map(i=>shuffle(unseen.map(group=>group[i]).filter(s=>!done(s))));
+  const fresh = [];
+  // Keep the mix balanced when some prompts have been skipped or a pool runs out.
+  const desired = Math.max(3,6-old.length);
+  while(fresh.length<desired && pools.some(pool=>pool.length)){
+    for(const pool of shuffle(pools)){
+      if(pool.length && fresh.length<desired)fresh.push(pool.pop());
+    }
+  }
+  batch = shuffle([...old.slice(0,6-fresh.length),...fresh]);
   familiar = batch.map(done);
   idx = 0; save(); return batch;
 }
@@ -465,7 +509,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.3 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.4 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -601,7 +645,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.3',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.4',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }

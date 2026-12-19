@@ -96,3 +96,8 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
 #records small{display:block;font-size:13px;line-height:1.55;color:#acbbc5;word-break:keep-all}
 #localCount{font-size:13px}
 @media(max-width:375px){section header button{padding:8px 7px}header small{letter-spacing:.5px}}
+@media(max-width:350px){
+  .cands:has(button:nth-child(4)){gap:3px}
+  .cands:has(button:nth-child(4)) button{padding-inline:7px;min-width:34px}
+  #skip{padding-inline:7px}
+}
