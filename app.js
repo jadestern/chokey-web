@@ -451,6 +451,28 @@ const unseen = [
   ['오늘 저녁에 볼까', '오늘 저녁에 야구 볼까', '오늘 저녁에 보자'],
   ['우리 어디 가서 먹지', '우리 같이 여행 가자', '우리 같이 가볼래']
 ];
+
+// Additional pairs for the 2 familiar + 4 new rotation. IDs start at 180.
+const extraPairs = [
+  ['내일 전시 볼까', '나 지금 내려왔어'],
+  ['지금 산책로 근처에 있어', '우리 어디서 만날까'],
+  ['오늘 저녁에 공연 볼까', '집에 잘 갔어'],
+  ['이따 마트 가자', '지금 바로 출발할게'],
+  ['근처에 은행 있어', '점심 잘 먹었어'],
+  ['내일 아침에 전화할게', '오늘 저녁에 만날까요'],
+  ['지금 수업 중이야', '나 먼저 도착했어'],
+  ['저녁에 농구 하자', '오늘 정말 즐거웠어'],
+  ['주말에 캠핑 가자', '지금 집에 들어왔어'],
+  ['학교 근처에 빵집 있어', '내일 다시 얘기하자'],
+  ['내일 기차 몇 시에 와요', '어디 가고 싶어'],
+  ['내일 일정 알려줘', '우리 점심 먹으러 가자'],
+  ['나 지금 정류장 근처에 있어', '사진 다시 보내줄래'],
+  ['집에 가서 이메일 보내줘', '커피 한 잔 할래'],
+  ['주말에 같이 소풍 가자', '다음에 다시 올게']
+];
+const newPools = [unseen.map(g=>g[0]), ...[1,2].map(i=>[
+  ...unseen.map(g=>g[i]),...extraPairs.map(g=>g[i-1])
+])];
 const $ = id => document.getElementById(id);
 const names = {big16:'16키',samsung:'단모음'};
 const modes = Object.keys(names);
@@ -485,7 +507,7 @@ const bank = [
   '지금 다시 보내줘', '다음에 같이 걸을까', '오늘 저녁에 산책 하자'
 ];
 const originalCount = bank.length;
-bank.push(...unseen.flat());
+bank.push(...unseen.flat(), ...extraPairs.flat());
 const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
 function hit(k, e, now) {
   sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
@@ -533,14 +555,17 @@ function shuffle(list) {
 function round() {
   const done = s => modes.some(m => scores[key(s,m)]);
   const old = shuffle(bank.filter(done));
-  const pools = [0,1,2].map(i=>shuffle(unseen.map(group=>group[i]).filter(s=>!done(s))));
+  const pools = newPools.map(group=>shuffle(group.filter(s=>!done(s))));
   const fresh = [];
-  // Keep the mix balanced when some prompts have been skipped or a pool runs out.
-  const desired = Math.max(3,6-old.length);
+  const desired = Math.max(4,6-old.length);
+  const take = choices => {
+    const pool = shuffle(choices).sort((a,b)=>b.length-a.length)[0];
+    if(pool.length)fresh.push(pool.pop());
+  };
+  // A full six-new start gets two combinations. Later rounds use one.
+  for(let i=0;i<(desired===6?2:1);i++)take([pools[0]]);
   while(fresh.length<desired && pools.some(pool=>pool.length)){
-    for(const pool of shuffle(pools)){
-      if(pool.length && fresh.length<desired)fresh.push(pool.pop());
-    }
+    take(pools[1].length||pools[2].length?pools.slice(1):pools);
   }
   batch = shuffle([...old.slice(0,6-fresh.length),...fresh]);
   familiar = batch.map(done);
@@ -586,7 +611,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.6 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.7 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -722,7 +747,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.6',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.7',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
