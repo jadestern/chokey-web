@@ -34,6 +34,15 @@ const BIG16 = [
 ];
 
 
+const matchedPrefixes = new Map();
+function rememberMatch() {
+  if (direct) return;
+  for (const prefix of matchedPrefixes.keys()) {
+    if (!code.startsWith(prefix)) matchedPrefixes.delete(prefix);
+  }
+  if (code && cands[0] && encode16(cands[0]) === code) matchedPrefixes.set(code, cands[0]);
+}
+
 function currentText() {
   if (mode === 'big16') {
     const words = committed.map(item => item.word);
@@ -54,6 +63,7 @@ function stats() {
 }
 
 function draw() {
+  rememberMatch();
   const cur = currentText();
   const goal = sentences[idx];
   const box = $('typed');
@@ -89,7 +99,7 @@ function draw() {
   historyLine(); renderCands(); stats();
 }
 
-function renderCands() {
+function renderCands() { if (mode==="big16" && !direct && code && cands.length) exposure();
   const box = $('cands');
   box.replaceChildren();
   if (direct) { box.textContent = '단모음으로 입력 → 확정하면 16키로 복귀'; return; }
@@ -208,14 +218,14 @@ function directText() {
 function openDirect() {
   if (end !== null) return;
   const now = performance.now();
-
-  const seed = cands[0] && encode16(cands[0]) === code ? cands[0] : '';
+  let seed = '';
+  for (const word of matchedPrefixes.values()) seed = word;
   const parts = [...seed].map(ch => {
     const cp = ch.charCodeAt(0) - 44032;
     return [...(C[Math.floor(cp / 588)] + V[Math.floor(cp % 588 / 28)] + (T[cp % 28] === '_' ? '' : T[cp % 28]))]
       .map((k, i) => ({ k, t: i * 500 - 3000 }));
   });
-  direct = { parts: parts.length ? parts : [[]], code, cands };
+  direct = { parts: parts.length ? parts : [[]], code, cands, nextCands };
   hit('직접', null, now, committed.length);
 
   code = ''; cands = []; nextCands = [];
@@ -223,11 +233,11 @@ function openDirect() {
   renderPad(); draw();
 }
 
-function leaveDirect(cancel) {
+function leaveDirect(cancel) { sync.event(cancel?4:5);
   const state = direct;
   const word = directText();
   direct = null;
-  if (cancel) { code = state.code; cands = state.cands; }
+  if (cancel) { code = state.code; cands = state.cands; nextCands = state.nextCands; }
   renderPad();
   if (!cancel && word) commitBig12(word, [word], performance.now());
   else draw();
@@ -336,7 +346,14 @@ function predict() {
   checkDone(performance.now());
   draw();
 }
-function hit(k, e, now) { start ??= now; press++; }
+const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
+function hit(k, e, now) {
+  sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
+  start ??= now; press++;
+}
+function exposure(){
+  sync.event(2,...cands.map(w=>dictionary.findIndex(([word])=>word===w)+1));
+}
 function commitBig12(word, choices, now) {
   if (end !== null || !word) return;
   committed.push({word, cands:choices, code:encode16(word)});
@@ -346,6 +363,7 @@ function commitBig12(word, choices, now) {
 function acceptWord(word, choices, source, e, now = performance.now()) {
   if (end !== null) return;
   if (source !== 'space') hit('후보', e, now);
+  sync.event(3,source==='space'?0:1,cands.indexOf(word)+1);
   commitBig12(word, choices, now);
 }
 const storageKey = 'chokey.web01';
@@ -383,9 +401,10 @@ function checkDone(now) {
   if (mode === 'big16' && code && encode16(cands[0]) !== code) return;
   end = now;
   scores[scoreKey(mode)] = {sec:((now-start)/1000).toFixed(2),n:press,del};
-  save();
+  save(); sync.finish('complete',now);
 }
-function reset() {
+function reset(reason='reset') {
+  sync.finish(reason);
   start = end = direct = null;
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
@@ -397,10 +416,10 @@ function reset() {
   $('skip').textContent = idx === 5 ? '다음 묶음' : '다음 문장';
   renderPad(); draw();
 }
-function next() { $('note').value = ''; if (++idx === 6) sentences = round(); save(); reset(); }
-for (const m of modes) $('m-'+m).onclick = () => { if (mode!==m) { mode=m; reset(); } };
+function next() { $('note').value = ''; if (++idx === 6) sentences = round(); save(); reset('next'); }
+for (const m of modes) $('m-'+m).onclick = () => { if (mode!==m) { mode=m; reset('mode'); } };
 $('skip').onclick = next;
-$('reset').onclick = reset;
+$('reset').onclick = () => reset();
 setInterval(() => { if (start !== null && end === null) stats(); },100);
 
 const dest = location.hash.slice(1);
@@ -412,7 +431,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 01.1 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -433,10 +452,165 @@ $('copy').onclick = async () => {
     $('notice').textContent = '복사 권한이 없어요. 위 기록과 메모를 길게 눌러 복사해 주세요.';
   }
 };
+const sync=practiceSync();
 reset();
 function historyLine() {
   $('hist').textContent = modes.map(m => {
     const r = scores[scoreKey(m)];
     return names[m]+' '+(r ? r.sec+'초 · '+r.n+'타' : '–');
   }).join('   /   ');
+}
+
+// WEB 02. Only paired, prompted exercises enter the upload queue.
+function practiceSync() {
+  const endpoint = 'https://chokey-practice-wa353.bunny.run';
+  const prefix = 'chokey.02.', queue = prefix+'pending.';
+  const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+  const ticket = location.hash.match(/^#pair=([a-f0-9]{48})$/)?.[1];
+  if (ticket) history.replaceState(null,'',location.pathname+location.search);
+  let enabled=false, problem='', active=null, origin, sending=false, retry, wait=5000;
+  const pending = () => Object.keys(localStorage).filter(k=>k.startsWith(queue));
+  const stored = k=>localStorage.getItem(prefix+k);
+  function put(k,v){ localStorage.setItem(prefix+k,v); }
+  function legacy(){
+    if (stored('original')) return;
+    const original=[];
+    for (const mode of modes) bank.forEach((s,sentence)=>{
+      const r=scores[key(s,mode)];
+      if (!r || !Number.isFinite(Number(r.sec)) || Number(r.sec)<0 ||
+          !Number.isSafeInteger(r.n) || !Number.isSafeInteger(r.del)) return;
+      original.push({id:'legacy-'+mode+'-'+sentence,version:'legacy',mode,sentence,
+        outcome:'complete',ms:Math.round(Number(r.sec)*1000),n:r.n,del:r.del});
+    });
+    put('original',JSON.stringify(original));
+  }
+  function migrate(){
+    if(stored('migrated'))return;
+    for(const r of JSON.parse(stored('original')))put('pending.'+r.id,JSON.stringify(r));
+    put('migrated','1');
+  }
+  function show(){
+    $('syncState').textContent=problem || (enabled?'연결됨':'기기에만 저장');
+    $('linkDevice').hidden=enabled || !ticket;
+    $('unlink').hidden=$('retry').hidden=!enabled;
+    $('syncInfo').textContent=enabled?'이 브라우저에서 연습한 기록만 동기화해요.':
+      ticket?'이전에 남은 연습 결과와 연결 후의 연습 기록을 Bunny로 보냅니다.':'연결하려면 이 브라우저에서 개인용 QR을 여세요.';
+    $('record').textContent='기록';
+    try{
+      const n=pending().length;
+      if(enabled){
+        $('record').textContent=n?'기록 · '+n:'기록 ✓';
+        $('syncInfo').textContent='전송 대기 '+n+'건'+(stored('last')?' · 최근 동기화 '+stored('last'):'');
+      }
+      const counts=modes.map(m=>bank.filter(s=>scores[key(s,m)]).length);
+      $('localCount').textContent='완료한 문장   16키 '+counts[0]+'   /   단모음 '+counts[1];
+    }catch{}
+  }
+  function storageError(){problem='저장 공간을 확인해 주세요';show()}
+  async function send(path,credential,body){
+    const response=await fetch(endpoint+path,{method:'POST',credentials:'omit',redirect:'error',
+      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+credential},body});
+    if(response.status!==204)throw Error(String(response.status));
+  }
+  async function flush(){
+    if(!enabled || sending)return;
+    clearTimeout(retry);
+    sending=true;
+    try{
+      const credential=stored('device');
+      if(!credential){ enabled=false; return; }
+      for (const k of pending()){
+        if(!enabled || stored('device')!==credential)return;
+        const body=localStorage.getItem(k);
+        if(!body)continue;
+        await send('/practice',credential,body);
+        localStorage.removeItem(k);
+        put('last',new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+      }
+      problem=''; wait=5000;
+      if(pending().length)retry=setTimeout(flush,200);
+    }catch(e){
+      if(enabled){
+        problem=e.message==='401'?'기기 등록을 확인하세요':'기기에 보관 중';
+        if(!/^4/.test(e.message)){
+          retry=setTimeout(flush,wait);
+          wait=Math.min(300000,wait*2);
+        }
+      }
+    }finally{sending=false;show()}
+  }
+  $('linkDevice').onclick=async()=>{
+    if(!ticket || enabled || start!==null && end===null)return;
+    $('linkDevice').disabled=true;
+    try{
+      // A lost response can be retried with the same locally generated key.
+      const credential=stored('draft')||random(24);
+      put('draft',credential);
+      await send('/pair',credential,JSON.stringify({ticket}));
+      put('device',credential);
+      localStorage.removeItem(prefix+'draft');
+      enabled=true; problem='';
+      migrate(); flush();
+    }catch(e){problem=e.message==='401'?'사용했거나 만료된 QR입니다':'연결을 확인하고 다시 시도하세요'}
+    finally{$('linkDevice').disabled=false;show()}
+  };
+  $('unlink').onclick=()=>{
+    enabled=false;active=null;problem='';clearTimeout(retry);
+    localStorage.removeItem(prefix+'device');
+    show();
+  };
+  $('retry').onclick=flush;
+  $('record').onclick=()=>{
+    paused=performance.now();
+    show();$('records').showModal();
+  };
+  $('closeRecords').onclick=()=>$('records').close();
+  $('records').onclose=$('sheet').onclose;
+  function event(kind,...values){
+    if(!enabled || end!==null || !bank.includes(sentences[idx]))return;
+    const now=performance.now();
+    if(!active){
+      if(start!==null && press>1)return;
+      origin=now;
+      active={id:random(16),version:'02',mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+    }
+    active.events.push([Math.round(now-origin),kind,...values]);
+  }
+  // Capture each contact before a key handler can redraw the pad or end the exercise.
+  for(const box of [$('pad'),$('cands')]){
+    box.addEventListener('pointerdown',e=>{
+      if(!enabled || end!==null)return;
+      const b=e.target.closest('button'), rect=(b||box).getBoundingClientRect();
+      const norm=x=>Math.max(0,Math.min(10000,Math.round(x*10000)));
+      const region=box.id==='cands'?3:direct?2:mode==='big16'?0:1;
+      event(0,region,b?[...box.querySelectorAll('button')].indexOf(b)+1:0,
+        norm((e.clientX-rect.left)/rect.width),norm((e.clientY-rect.top)/rect.height));
+    },true);
+  }
+  function finish(outcome,now=performance.now()){
+    if(!active)return;
+    const row=active;
+    active=null;
+    Object.assign(row,{outcome,ms:start===null?0:Math.max(0,Math.round(now-start)),n:press,del});
+    try{
+      if(stored('device')){
+        put('pending.'+row.id,JSON.stringify(row));
+        show();
+        if(outcome!=='exit')flush();
+      }
+    }catch{storageError()}
+  }
+  addEventListener('pagehide',()=>finish('exit'));
+  addEventListener('online',flush);
+  addEventListener('pageshow',flush);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
+  try{
+    legacy();
+    enabled=!!stored('device');
+    if(enabled)migrate();
+  }catch{storageError()}
+  show();
+  if(ticket)$('record').click();
+  return {finish,event,show};
 }

@@ -88,3 +88,11 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
 @media(max-height:600px){.pad.big16 button,.pad.big16 button.fn{height:6.5dvh}section{padding-top:4px}nav{margin-top:4px}}
 @media(min-height:620px){section #tip{display:block}}
 #hist{margin:auto 0 6px;font-size:12px;white-space:pre-wrap;word-break:keep-all}
+#records header{font-size:17px}
+#records h2{font-size:20px;margin:20px 0 5px;color:#85ead0}
+#syncInfo{margin:0 0 16px}
+#records button:not(#closeRecords){width:100%;margin-top:8px;padding:13px}
+#linkDevice,#retry{background:#85ead0;color:#10251e}
+#records small{display:block;font-size:13px;line-height:1.55;color:#acbbc5;word-break:keep-all}
+#localCount{font-size:13px}
+@media(max-width:375px){section header button{padding:8px 7px}header small{letter-spacing:.5px}}
