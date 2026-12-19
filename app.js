@@ -179,7 +179,11 @@ function pressBig12(k, e) {
       const prev = committed.pop();
       if (prev.code) {
         code = prev.code;
-        cands = [prev.word, ...prev.cands.filter(w => w !== prev.word)];
+        if (prev.combination) {
+
+          cands = [];
+          matchedPrefixes.set(code, prev.word);
+        } else cands = [prev.word, ...prev.cands.filter(w => w !== prev.word)];
       }
     }
     draw();
@@ -405,7 +409,7 @@ function showCombinations(box){
       if(end!==null || direct || encode16(w)!==code)return;
       hit('후보',e,performance.now());
       sync.event(7,rank);
-      commitBig12(w,[w],performance.now());
+      commitBig12(w,[w],performance.now(),true);
     };
   }
   if(!visible.length)return false;
@@ -524,9 +528,9 @@ function hit(k, e, now) {
 function exposure(){
   sync.event(2,...cands.map(w=>dictionary.findIndex(([word])=>word===w)+1));
 }
-function commitBig12(word, choices, now) {
+function commitBig12(word, choices, now, combination=false) {
   if (end !== null || !word) return;
-  committed.push({word, cands:choices, code:encode16(word)});
+  committed.push({word, cands:choices, code:encode16(word), combination});
   code = ''; cands = [];
   checkDone(now); draw();
 }
@@ -619,7 +623,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.8 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.9 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -755,7 +759,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.8',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.9',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
