@@ -54,11 +54,12 @@ function currentText() {
 
 
 function stats() {
-  const ms = start === null ? 0 : (end ?? performance.now()) - start;
+  const ms = start === null ? 0 : (end ?? practiceNow()) - start;
   $('elapsed').textContent = (ms / 1000).toFixed(1);
   $('taps').textContent = press;
   $('extra').textContent = del;
-  const cur = currentText().replace(/ /g, '');
+
+  const cur = ($('typed').querySelector('.cur')?.textContent || '').replace(/[ ·]/g, '');
   $('rate').textContent = ms > 0 ? Math.round(cur.length * 60000 / ms) : '–';
 }
 
@@ -238,7 +239,7 @@ function openDirect() {
   renderPad(); draw();
 }
 
-function leaveDirect(cancel) { sync.event(cancel?4:5);
+function leaveDirect(cancel, automatic = false) { sync.event(automatic?8:cancel?4:5);
   const state = direct;
   const word = directText();
   direct = null;
@@ -260,6 +261,8 @@ function pressDirect(k, e) {
     if (!parts.at(-1).length && parts.length > 1) parts.pop();
     parts.at(-1).pop(); del++;
   } else parts.at(-1).push({k, t:now});
+
+  if (currentText() === sentences[idx]) { leaveDirect(false, true); return; }
   draw();
 }
 
@@ -578,9 +581,12 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
   $('linear').hidden = false;
 }
 let paused;
+function practiceNow(){
+  return ($('sheet').open || $('records').open) && paused!==undefined ? paused : performance.now();
+}
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.5 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.6 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -591,7 +597,7 @@ $('feedback').onclick = () => {
   $('sheet').showModal();
 };
 $('close').onclick = () => $('sheet').close();
-$('sheet').onclose = () => { if (start !== null && end === null) start += performance.now()-paused; };
+$('sheet').onclose = () => { if (start !== null && end === null) start += performance.now()-paused; paused=undefined; };
 $('copy').onclick = async () => {
   const summary = [$('summary').textContent,$('note').value.trim()].filter(Boolean).join('\n');
   try {
@@ -716,7 +722,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.5',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.6',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
@@ -731,7 +737,7 @@ function practiceSync() {
         norm((e.clientX-rect.left)/rect.width),norm((e.clientY-rect.top)/rect.height));
     },true);
   }
-  function finish(outcome,now=performance.now()){
+  function finish(outcome,now=practiceNow()){
     if(!active)return;
     const row=active;
     active=null;
