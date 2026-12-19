@@ -101,3 +101,5 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
   .cands:has(button:nth-child(4)) button{padding-inline:7px;min-width:34px}
   #skip{padding-inline:7px}
 }
+.cands button.combination{color:#b6e8e0;background:#1c3334;box-shadow:inset 0 0 0 1px #477878;font-size:14px;min-width:36px;padding-inline:6px}
+.cands:has(.combination){gap:4px}

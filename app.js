@@ -107,6 +107,7 @@ function draw() {
 function renderCands() { if (mode==="big16" && !direct && code && cands.length) exposure();
   const box = $('cands');
   box.replaceChildren();
+  if (showCombinations(box)) return;
   if (direct) { box.textContent = '단모음으로 입력 → 확정하면 16키로 복귀'; return; }
   if (mode !== 'big16') {
     const s = document.createElement('span');
@@ -171,7 +172,7 @@ function pressBig12(k, e) {
     if (code) {
       code = code.slice(0, -1);
       cands = [];
-      predict();
+      return predict();
     } else if (committed.length) {
 
       const prev = committed.pop();
@@ -187,7 +188,6 @@ function pressBig12(k, e) {
   } else {
     code += k;
     cands = []; nextCands = [];
-    draw();
     predict();
   }
 }
@@ -331,6 +331,77 @@ function renderPad() {
   pad.append(nx);
 }
 
+// Candidate construction uses only the fixed public dictionary and the input code.
+function buildSyllables(){
+  // KS X 1001 Hangul rows B0–C8. A prior only, never exclude other syllables.
+  const bytes = [];
+  for(let lead=0xb0;lead<=0xc8;lead++){
+    for(let trail=0xa1;trail<=0xfe;trail++)bytes.push(lead,trail);
+  }
+  let common = new Set();
+  try { common=new Set(new TextDecoder('euc-kr').decode(Uint8Array.from(bytes))); } catch {}
+  const byCode=new Map(), counts=new Map();
+  for(const [w] of dictionary){
+    for(const ch of w)counts.set(ch,(counts.get(ch)||0)+1);
+  }
+  for(let j=0;j<11172;j++){
+    const ch=String.fromCharCode(0xac00+j), encoded=encode16(ch);
+    if(!byCode.has(encoded))byCode.set(encoded,[]);
+    byCode.get(encoded).push({ch,score:Math.log(1+(counts.get(ch)||0))-(common.size&&!common.has(ch)?2:0)});
+  }
+  return byCode;
+}
+
+let syllables;
+function literalSuggestions(input) {
+  if(input.length<4 || input.length>32)return [];
+  syllables??=buildSyllables();
+  const paths=Array.from({length:input.length+1},()=>[]);
+  paths[0]=[{word:'',score:0}];
+  for(let end=2;end<=input.length;end++){
+    const options=paths[end];
+    for(let i=Math.max(0,end-6); i<=end-2;i++){
+      if(!paths[i].length)continue;
+      const units=syllables.get(input.slice(i,end));
+      if(!units)continue;
+      for(const prefix of paths[i]) for(const {ch,score} of units){
+        options.push({word:prefix.word+ch,score:prefix.score+score-2});
+      }
+    }
+    options.sort((a,b)=>b.score-a.score);
+    options.splice(12);
+  }
+  return paths.at(-1).filter(o=>o.word.length>1).slice(0,4).map(o=>o.word);
+}
+
+// No preview and no space acceptance. A generated combination is never a
+// dictionary candidate. The ordinary direct-edit path stays available.
+function showCombinations(box){
+  if (mode!=='big16' || direct || end!==null || !code || cands.length || nextCands.length)return false;
+  const words=literalSuggestions(code);
+  if(!words.length)return false;
+  const visible=[];
+  for(const w of words){
+    const b=document.createElement('button');
+    b.type='button'; b.className='combination';
+    b.textContent=w;
+    b.setAttribute('aria-label','조합 선택 '+w);
+    box.append(b);
+    if(box.scrollWidth>box.clientWidth+1){b.remove();break}
+    const rank=visible.push(w);
+    b.onpointerdown=e=>{
+      e.preventDefault();
+      if(end!==null || direct || encode16(w)!==code)return;
+      hit('후보',e,performance.now());
+      sync.event(7,rank);
+      commitBig12(w,[w],performance.now());
+    };
+  }
+  if(!visible.length)return false;
+  $('state').textContent='조합을 눌러 선택';
+  sync.event(6,visible.length);
+  return true;
+}
 const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
   +'다음 주에 주말에 이번 다음에 만나요 만나자 만날까 같이 가자 가요 시간 되면 알려줘 알려주세요 전화할게 연락할게 전화해 '
   +'나 너 네 응 아니 잘 어디 지금 저는 곧 바로 왔어 중이야 집에 가서 집으로 가고 있어 있어요 이따 조금만 기다려 기다려요 줘 '
@@ -509,7 +580,7 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
 let paused;
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.4 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.5 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -645,7 +716,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.4',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.5',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
