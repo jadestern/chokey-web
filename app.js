@@ -374,7 +374,15 @@ function literalSuggestions(input) {
     options.sort((a,b)=>b.score-a.score);
     options.splice(12);
   }
-  return paths.at(-1).filter(o=>o.word.length>1).slice(0,4).map(o=>o.word);
+  const results=paths.at(-1).filter(o=>o.word.length>1).map(o=>o.word);
+  // ㄴ and ㄹ share a key. Keep a slot for the productive -ㄹ래 ending
+  // when the four high-frequency combinations would all end in 내.
+  const choices=results.slice(0,4);
+  if(choices.length===4 && choices.every(w=>w.endsWith('내'))){
+    const alternate=results.find(w=>w.endsWith('래') && T[(w.charCodeAt(w.length-2)-44032)%28]==='ㄹ');
+    if(alternate)choices.splice(1,0,alternate);
+  }
+  return choices.slice(0,4);
 }
 
 // No preview and no space acceptance. A generated combination is never a
@@ -611,7 +619,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.7 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.8 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -747,7 +755,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.7',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.8',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
