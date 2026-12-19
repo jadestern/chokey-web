@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>초키 · 신규 자판 실험실</title>
+<link rel="stylesheet" href="arena.css">
+<main>
+  <section>
+    <header>
+      <span>초키 <small>WEB 01</small></span>
+      <button id="feedback">피드백</button><button id="reset">다시</button>
+    </header>
+    <nav aria-label="같은 문장으로 비교할 자판">
+      <button id="m-big16" class="on">16키 예측</button>
+      <button id="m-opt">7열</button>
+      <button id="m-samsung">삼성 단모음</button>
+    </nav>
+    <div id="tip"></div>
+    <article>
+      <div class="row"><span id="count"></span><span id="state">준비</span></div>
+      <h2 id="target"></h2>
+      <div id="typed"></div>
+    </article>
+    <div id="stats">
+      <div><b id="elapsed">0.0</b><small>초</small></div>
+      <div><b id="taps">0</b><small>누른 횟수</small></div>
+      <div><b id="extra">0</b><small id="extraLabel">지우기</small></div>
+      <div><b id="rate">–</b><small>글자/분</small></div>
+    </div>
+    <div id="hist"></div>
+  </section>
+  <aside>
+    <div class="bar">
+      <div class="cands" id="cands"></div>
+      <button id="skip">다음 문장</button>
+    </div>
+    <div class="pad" id="pad"></div>
+  </aside>
+</main>
+<dialog id="sheet" aria-labelledby="feedbackTitle">
+  <header><strong id="feedbackTitle">입력 피드백</strong><button id="close">닫기</button></header>
+  <p>이 문장의 자판별 최근 완료 기록입니다. 입력한 내용과 메모는 자동 전송되지 않아요.</p>
+  <pre id="summary"></pre>
+  <label for="note">어떤 순간에 손이 멈췄나요?</label>
+  <textarea id="note" rows="3" maxlength="600" placeholder="예) 직접 입력을 마친 뒤 다음 단어를 잇기 어려워요."></textarea>
+  <button id="copy">기록과 메모 복사</button>
+  <a id="linear" hidden rel="noreferrer noopener" target="_blank">Linear 댓글 열기 ↗</a>
+  <p id="notice" role="status"></p>
+</dialog>
+<script src="app.js"></script>
+</html>

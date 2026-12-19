@@ -1,0 +1,97 @@
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#101519;color:#edf4f5;font:16px system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{position:fixed;inset:0;margin:auto;max-width:540px;height:100dvh;display:flex;flex-direction:column;overflow:clip}
+section{flex:1;min-height:0;overflow:clip;padding:max(10px,env(safe-area-inset-top)) 12px 6px;display:flex;flex-direction:column}
+header,nav,.row,.cands,.bar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{font-weight:800;font-size:19px}
+header a{text-decoration:none;background:#253038;color:#edf4f5;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600}
+header small{letter-spacing:1.5px;color:#77e3c8;font-size:12px}
+button{border:0;background:#253038;border-radius:11px;color:inherit;padding:8px 10px;font:600 13px system-ui;touch-action:manipulation;cursor:pointer}
+nav{margin-top:8px;background:#1a232a;padding:4px;border-radius:13px}
+nav button{flex:1;background:none;color:#acbbc5;padding:8px 2px;font-size:12px}
+nav button.on{background:#85ead0;color:#10251e}
+#tip{font-size:12px;color:#9eb3bc;margin:6px 2px;line-height:1.35}
+article{padding:10px 12px;background:#1c252d;border-radius:15px;margin:2px 0}
+article .row{font-size:12px;color:#9eb3bc}
+#state{color:#85ead0;font-weight:700}
+h2,#typed{font-size:clamp(17px,4.8vw,22px);margin:4px 0;font-weight:550;word-break:keep-all;line-height:1.4}
+#typed{min-height:1.5em;max-height:9dvh;overflow:auto;color:#85ead0;border-top:1px solid #354450;padding-top:6px;margin-bottom:0;word-break:break-all;white-space:pre-wrap}
+#typed:after{display:none}
+#typed .cur:after{content:'';display:inline-block;height:1em;border-right:2px solid;vertical-align:-.1em}
+#typed .ghost{color:#6f8a96;font-weight:400}
+#typed.bad{color:#ffa396}
+#stats{display:flex;justify-content:space-around;text-align:center;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+#stats b{display:block;font-size:18px}
+#stats small{font-size:11px;color:#9eb3bc}
+#hist div{color:#85ead0;font-size:12px;line-height:1.6;font-weight:600}
+@media(max-height:720px){section #tip{display:none}section article{padding:5px 10px}section #stats{margin:2px 0}}
+#hist{flex:none;font-variant-numeric:tabular-nums;font-size:11px;color:#9eb3bc;text-align:center;margin-top:auto;padding-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+aside{flex:none;background:#161e24;border-top:1px solid #26323b;padding:6px 6px max(8px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.bar{margin-bottom:6px;gap:6px}
+.cands{flex:1;min-width:0;overflow-x:auto;justify-content:flex-start;gap:5px;min-height:36px}
+.cands button{background:#23313a;color:#edf4f5;padding:7px 11px;border-radius:18px;font-size:14px;white-space:nowrap;flex:none}
+.cands button.top{background:#85ead0;color:#10251e}
+.cands span{font-size:12px;color:#7f949f;padding-left:4px}
+
+.pad{display:grid;gap:6px;touch-action:none}
+.pad button{padding:0;border-radius:10px;background:#2b3741;color:#f2f7f8;font-weight:600;box-shadow:0 2px #0b1014;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pad button.v{background:#223e3e}
+.pad button.fn{background:#1f2a32;font-size:15px}
+.pad button.down{background:#85ead0 !important;color:#10251e !important;transform:translateY(1px)}
+
+/* 기존 사진 기반 단모음 배열과 같은 비례 좌표를 사용한다. */
+.pad.samsung{display:block;position:relative;height: min(75.55vw, 400px, 47dvh)}
+.pad.samsung button{position:absolute;font-size:19px}
+.pad.samsung button.fn{font-size:14px}
+/* 1. 초대형 16키 (4열 x 4행 + 기능행) */
+.pad.big16{grid-template-columns:repeat(4,1fr)}
+.pad.big16 button{height:clamp(46px,7.2dvh,60px);font-size:20px;letter-spacing:1.5px}
+.pad.big16 button.sp{grid-column:span 2;font-size:15px;letter-spacing:0}
+.pad.big16 button.fn{height:clamp(42px,6.2dvh,52px);font-size:15px;letter-spacing:0}
+
+/* 1. 초대형 12키 */
+.pad.big12{grid-template-columns:repeat(4,1fr)}
+.pad.big12 button{height:clamp(56px,9.2dvh,78px);font-size:22px;letter-spacing:2px}
+.pad.big12 button.sp{grid-column:span 2;font-size:16px;letter-spacing:0}
+.pad.big12 button.fn{height:clamp(46px,7.2dvh,58px);font-size:15px;letter-spacing:0}
+
+/* 2. 양손 동시 타건 (좌 자음 4열 + 우 모음 2열) */
+.pad.chord{grid-template-columns:1fr 1fr 1fr 1fr 8px 1fr 1fr}
+.pad.chord button{height:clamp(48px,7.4dvh,62px);font-size:20px}
+.pad.chord .gap{pointer-events:none}
+.pad.chord button.sp{grid-column:span 3;font-size:15px}
+.pad.chord button.fn{font-size:15px}
+
+/* 3. 엄지 최소 이동 7열 배열 */
+.pad.opt{grid-template-columns:repeat(7,1fr)}
+.pad.opt button{height:clamp(48px,7.6dvh,64px);font-size:20px}
+.pad.opt button.home{outline:1.5px solid #59bfa7}
+.pad.opt button.sp{grid-column:span 3;font-size:15px}
+.pad.opt button.fn{font-size:15px}
+
+/* 12키 수정 시 자동 전환되는 삼성식 8열 단모음 */
+.pad.danmoum{grid-template-columns:repeat(8,1fr);gap:4px}
+.pad.danmoum button{height:clamp(46px,7.4dvh,60px);font-size:19px}
+.pad.danmoum button.sp{grid-column:span 4;font-size:15px}
+.pad.danmoum button.fn{font-size:14px}
+.cands span.edit-badge{color:#85ead0;font-weight:700}
+header span{margin-right:auto}
+#feedback,#linear{color:#85ead0}
+#hist{white-space:normal;line-height:1.55}
+#stats{margin-bottom:5px}
+section{overflow-y:auto}
+#typed{flex-shrink:0}
+dialog{color:inherit;background:#182129;border:1px solid #354450;border-radius:18px;padding:20px;width:min(92vw,425px);max-height:90dvh;overflow:auto}
+dialog::backdrop{background:#060a0dbb}
+dialog p,dialog label,dialog pre{font:14px/1.55 system-ui;white-space:pre-wrap;word-break:keep-all}
+dialog p{color:#aebfc9}
+dialog pre{color:#85ead0;background:#101519;border-radius:12px;padding:12px;font-variant-numeric:tabular-nums}
+textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;border-radius:10px;background:#101519;color:inherit;margin:8px 0 12px;padding:10px;font:16px/1.5 system-ui}
+#copy,#linear{width:100%;padding:12px;font-size:15px;text-align:center}
+#copy{background:#85ead0;color:#10251e}
+#linear:not([hidden]){display:block}
+#notice{margin:6px 0 0;font-size:13px}
+@media(max-height:600px){.pad.big16 button,.pad.big16 button.fn{height:6.5dvh}section{padding-top:4px}nav{margin-top:4px}}
+@media(min-height:620px){section #tip{display:block}}
+#hist{margin:auto 0 6px;font-size:12px;white-space:pre-wrap;word-break:keep-all}
