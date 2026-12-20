@@ -447,15 +447,8 @@ function showCombinations(box){
     b.textContent=w;
     b.setAttribute('aria-label','조합 선택 '+w);
     box.append(b);
-    // Retry the same candidates in a tighter row before dropping one.
-    // Removing this button also restores normal spacing via :has().
-    if(box.scrollWidth>box.clientWidth+1){
-      b.classList.add('compact');
-      if(box.scrollWidth>box.clientWidth+1){b.remove();break}
-    }
     const rank=visible.push(w);
-    b.onpointerdown=e=>{
-      e.preventDefault();
+    const select=e=>{
       if(!b.isConnected || end!==null || direct!==editing || editing?.edited ||
          encode16(w)!==(editing ? editing.code : code))return;
       const now=performance.now();
@@ -467,9 +460,39 @@ function showCombinations(box){
       }
       commitBig12(w,[w],now,true);
     };
+    // Keep the immediate tap on rows that fit. On a scrolling row,
+    // only a stationary press can choose the original button.
+    let down;
+    b.onpointerdown=e=>{
+      if(e.button!==0)return;
+      if(box.scrollWidth<=box.clientWidth+1){e.preventDefault();select(e);return}
+      if(!e.isPrimary){down=null;return}
+      down={id:e.pointerId,x:e.clientX,y:e.clientY,left:box.scrollLeft};
+      if(e.isTrusted && !b.hasPointerCapture(e.pointerId))b.setPointerCapture(e.pointerId);
+    };
+    const moved=e=>Math.hypot(e.clientX-down.x,e.clientY-down.y)>8 ||
+      Math.abs(box.scrollLeft-down.left)>1;
+    b.onpointermove=e=>{
+      if(down?.id===e.pointerId && moved(e))down=null;
+    };
+    b.onpointercancel=b.onlostpointercapture=()=>{down=null};
+    b.onpointerup=e=>{
+      if(down?.id!==e.pointerId)return;
+      const tap=!moved(e) && document.elementFromPoint(e.clientX,e.clientY)===b;
+      down=null;
+      if(tap)select(e);
+    };
   }
-  if(!visible.length)return false;
-  $('state').textContent=editing ? '직접 입력 또는 조합 선택' : '조합을 눌러 선택';
+  box.scrollLeft=0;
+  const overflow=box.scrollWidth>box.clientWidth+1;
+  if(overflow){
+    // Expand the last partially visible chip to roughly a half chip.
+    const chips=[...box.children], widest=Math.max(...chips.map(el=>el.offsetWidth));
+    const slots=Math.max(1,Math.min(chips.length-1,Math.floor((box.clientWidth+4)/(widest+4)-.5)));
+    const width=(box.clientWidth-slots*4)/(slots+.5);
+    for(const chip of chips)chip.style.minWidth=Math.max(widest,width)+'px';
+  }
+  $('state').textContent=overflow ? '옆으로 밀어 조합 선택' : editing ? '직접 입력 또는 조합 선택' : '조합을 눌러 선택';
   sync.event(6,visible.length,offset);
   return true;
 }
@@ -725,7 +748,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.16 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.17 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -874,7 +897,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.16',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.17',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
