@@ -412,7 +412,24 @@ function literalSuggestions(input, includeMore=false) {
      first.slice(0,3).every(w=>w.endsWith('내요')))first.unshift(first.pop());
   if(!includeMore)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
-  return first.concat(results.filter(w=>!first.includes(w)).slice(0,4));
+  const more=results.filter(w=>!first.includes(w)).slice(0,4);
+  // A whole-word beam can spend every slot on alternative endings.
+  // Keep the request ending fixed and reuse paths before that ending.
+  if(firstCombinations(first).length===1 && first.length===4){
+    const ending=first[0].endsWith('요') ? '줄래요' : '줄래';
+    const cut=input.length-encode16(ending).length;
+    const variants=[];
+    for(const {word} of paths[cut]){
+      const candidate=word+ending;
+      if(first.includes(candidate) || variants.includes(candidate) ||
+         encode16(candidate)!==input)continue;
+      variants.push(candidate);
+      if(variants.length===3)break;
+    }
+    // Preserve every existing alternative further along the scrolling row.
+    return first.concat(variants,more.filter(w=>!variants.includes(w)));
+  }
+  return first.concat(more);
 }
 
 // The four internal positions stay stable for the direct-edit row.
@@ -438,7 +455,7 @@ function showCombinations(box){
   // offers the other row until the first manual edit, including deletion.
   const restored=all.indexOf(matchedPrefixes.get(input))>=4;
   const offset=!fromPrediction && restored!==Boolean(editing) ? 4 : 0;
-  const words=offset ? all.slice(4,8) : firstCombinations(all);
+  const words=offset ? all.slice(4) : firstCombinations(all);
   if(!words.length)return false;
   const visible=[];
   for(const w of words){
@@ -748,7 +765,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.17 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.18 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -897,7 +914,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.17',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.18',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
