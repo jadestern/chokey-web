@@ -437,6 +437,35 @@ const requestPrefixes = new Set(('가려 가르쳐 감싸 같이해 갚아 거�
 // use a spare slot in the direct row only when that reading was missing.
 const requestFallback = new Set(('다듬어 돌봐 바래다 안아 옮겨 움직여 입혀 주문해 차려 참석해 쳐다봐 '
   +'토닥여 펼쳐 평가해 할인해 함께해 해석해 헤아려').split(' '));
+// Two-syllable action nouns supported by the public training split.
+// A literal option must match both the head and a complete inflection.
+const actionNouns=('거절 걱정 게임 격려 결심 결정 결혼 계속 계획 고민 고백 고생 공부 관리 극복 '
+  +'기대 기억 낚시 노래 노력 답장 도전 동거 등산 마련 말씀 문자 밀당 배려 변화 '
+  +'빨래 사과 사랑 산책 상담 상상 생각 서핑 선물 선택 선톡 성형 소개 소비 쇼핑 '
+  +'수영 시작 신고 신청 실수 알바 야근 약속 얘기 여행 연락 연습 연애 염색 운동 '
+  +'위로 유학 육아 은퇴 의심 이별 이사 이직 이해 이혼 인사 인정 잘못 잠수 재회 '
+  +'적응 전공 전화 정리 조언 조절 졸업 준비 진급 진정 집중 집착 차단 착각 참견 '
+  +'창업 청소 초대 추천 출근 출발 충전 취직 칭찬 통보 통화 퇴근 파혼 포기 '
+  +'표현 해결 행동 혼술 화장 확인 환기 환승 후회').split(' ');
+const actionEndings='해 해요 했어 했어요 할게 할게요 하자 할까 할까요 하고 하러 하는 했다 한다 하다 하면 해야'.split(' ');
+const actionCodes=new Map();
+for(const noun of actionNouns){
+  const k=encode16(noun);
+  actionCodes.set(k,actionCodes.has(k)?null:noun);
+}
+const endingCodes=actionEndings.map(e=>[encode16(e),e]);
+function actionForm(input){
+  let match=null;
+  for(const [tail,ending] of endingCodes){
+    if(!input.endsWith(tail))continue;
+    const noun=actionCodes.get(input.slice(0,-tail.length));
+    if(!noun)continue;
+    if(match)return null;
+    match=noun+ending;
+  }
+  return match;
+}
+
 let syllables;
 function literalSuggestions(input, includeMore=false) {
   if(input.length<2 || input.length>32)return [];
@@ -502,9 +531,16 @@ function literalSuggestions(input, includeMore=false) {
     }
   }
   const requestGroup=first.length===4 && firstCombinations(first).length===1;
-  if(!includeMore && !requestGroup)return firstCombinations(first);
+  const action=requestGroup ? null : actionForm(input);
+  if(!includeMore && !requestGroup && !action)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
   const more=results.filter(w=>!first.includes(w)).slice(0,4);
+  if(action && encode16(action)===input){
+    // Preserve the old order for every other reading, including the one
+    // moving from the fourth visible button to the first direct button.
+    const all=[action,...first.concat(more).filter(w=>w!==action)];
+    return includeMore ? all : all.slice(0,4);
+  }
   // A whole-word beam can spend every slot on alternative endings.
   // Keep the request ending fixed and reuse paths before that ending.
   if(requestGroup){
@@ -958,7 +994,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.28 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.29 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1107,7 +1143,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.28',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.29',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
