@@ -213,21 +213,42 @@ function pressJamo(k, e, now = performance.now()) {
   draw();
 }
 
+
+let heldDelete = null;
+function stopDeleteRepeat() {
+  if (!heldDelete) return;
+  clearTimeout(heldDelete.timer);
+  heldDelete.button.classList.remove('down');
+  heldDelete = null;
+  window.removeEventListener('blur', stopDeleteRepeat);
+  window.removeEventListener('pagehide', stopDeleteRepeat);
+  document.removeEventListener('visibilitychange', stopDeleteRepeat);
+}
+
 function attachRepeat(b, fn) {
-  let delay, repeat;
-  const stop = () => { clearTimeout(delay); clearInterval(repeat); b.classList.remove('down'); };
   b.onpointerdown = e => {
     e.preventDefault();
+    stopDeleteRepeat();
     b.setPointerCapture(e.pointerId);
+    const hold = heldDelete = {button: b, id: e.pointerId};
     b.classList.add('down');
-    fn(e);
+    window.addEventListener('blur', stopDeleteRepeat);
+    window.addEventListener('pagehide', stopDeleteRepeat);
+    document.addEventListener('visibilitychange', stopDeleteRepeat);
+    const erase = event => {
+      if (heldDelete !== hold) return;
+      if (!b.isConnected || end !== null) return stopDeleteRepeat();
+      fn(event);
 
-    if (!b.isConnected) return stop();
-    delay = setTimeout(() => {
-      repeat = setInterval(() => { if (b.isConnected && end === null) fn(); else stop(); }, 75);
-    }, 340);
+      if (heldDelete !== hold) return;
+      if (!b.isConnected || end !== null) return stopDeleteRepeat();
+      hold.timer = setTimeout(erase, event ? 415 : 75);
+    };
+    erase(e);
   };
-  b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = e => {
+    if (heldDelete?.button === b && heldDelete.id === e.pointerId) stopDeleteRepeat();
+  };
 }
 
 function directText() {
@@ -346,6 +367,7 @@ function renderSamsung(pad) {
 }
 
 function renderPad() {
+  stopDeleteRepeat();
   const pad = $('pad');
   pad.replaceChildren();
   pad.className = 'pad ' + mode;
@@ -822,6 +844,7 @@ function practiceNow(){return paused ?? performance.now()}
 function updatePause(){
   const now=performance.now();
   if(parked || document.hidden || $('sheet').open || $('records').open){
+    stopDeleteRepeat();
     paused??=now;
   }else if(paused!==undefined){
     excluded+=now-paused;
@@ -833,7 +856,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.22 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.23 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -982,7 +1005,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.22',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.23',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
