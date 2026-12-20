@@ -431,6 +431,7 @@ const particleBases="가기:4074 가사:4088 가슴:4088 가치관:4056 감기:4
 // Public noun bases only. See evaluation/generate_noun_pairs.py.
 const caseNouns="가기 가끔 가사 가슴 가을 가치관 각자 감기 거울 거절 거짓말 걱정 건강 걸음 게임 겨울 격려 격식 결심 결재 결혼 결혼식 경우 경제력 경험 계획 고민 고백 고생 공무원 과거 과정 관계 관리 관심 교양 교회 구두 구멍 그것 그대 그대로 그때 그리움 극복 근교 근처 금연 기간 기념일 기다림 기대 기복 기본 기억 기운 기침 기회 긴장 깨달음 끝내 나들이 나이 낚시 날씨 날짜 남자 남편 내면 냄새 냉장고 노래 노래방 노력 노후 논문 누구 누군가 누나 눈물 눈빛 눈썹 눈치 뉴스 느낌 늦잠 다리 다이어트 당분간 대기업 대우 대출 대학 대학교 대해 데이트 도서관 독서 동생 두려움 드라마 드라이 딸기 마무리 마음 마지막 마침표 맞춤법 매너 머리 머리카락 메시지 면접 모두 몸매 무관심 무릎 무언가 무엇 무의식 문제 미용실 바나나 바람 바지 발표 방금 방학 배려 배터리 버릇 버스 번호 벌레 벚꽃 보고 부담 부모님 부부 분위기 블랙박스 비밀 사과 사람 사생활 사이 사표 사회 산책 상대방 상처 새벽 샐러드 생각 생일 생활비 서로 서점 선생님 선택 선풍기 성격 성덕 성향 소용 소원 손톱 쇼핑 수다 숙제 순간 술자리 스스로 스타일 스트레스 습관 시간 시골 시작 시험 신경 신뢰 신혼여행 실내 심호흡 싸움 쓰레기 아들 아마 아빠 아이 아이스크림 아침 아픔 악몽 안녕 앞머리 애기 애인 애정 야경 야근 약속 얘기 어디 어른 어이 어제 어젯밤 언니 언제 얼굴 엄마 업무 여기 여행 역할 연락 연락처 연습 연예인 연하 연휴 영화 예능 예식장 예의 오빠 옥상 올해 외국어 외로움 요즘 용기 우리 우산 우정 운동 운동화 원망 월요일 위기 위로 위안 유학 육아 은퇴 은행 음식 음악 의미 의심 이름 이성 이야기 이유 이해 이혼 인연 일주일 잇몸 자꾸 자신감 자장가 자장면 자존심 자책 잘못 잠수 장거리 재미 재회 저음 적응 전환 점심 점심시간 정말 정신과 제자리걸음 조건 조언 존재 종교 종지부 주름살 주택 준비 중간 중국어 중독 증오 지갑 직업 진짜 집안일 짜증 짬뽕 착각 창문 처음 첫인상 청소 청첩장 체력 총회 추억 축구 축복 축제 출근 출발 출퇴근 충격 취미 취업 취직 취향 치과 친구 칭찬 카드 카페 커플 컴퓨터 케이스 코스 콩깍지 클럽 통보 특징 패턴 페북 편의점 편지 평생 평소 표정 표현 피로 피해 필요 핑계 하나 하늘 하루 하루하루 학교 학생 학원 한강 한번 한순간 한숨 한약 해결 핸드폰 햇볕 행동 행복 행운 향기 향수 허리 현관문 현실 호감 호칭 화장실 화장품 환경 환심 회사 후회 휴가 흔적 희망";
 const caseConflicts="084481c1 08481c1 09181c1 094d1c1 0a0a1c1 0c3b16c1 0d281d1c1 0d6b1c1 1830d1c1 186a1c1 1935d1c1 1a11d1c1 281d1c1 381091c1 384d1c1 3860b1c1 391d1c1 3a122e1c1 3a1e1c1 3d12866c1 483081c1 4c10d1c1 4d1181c1 4d11d1c1 4d12b1c1 4d1e1c1 582c1c1 5d0491c1 6800d1c1 681181c1 681381c1 6995d16c1 6d1781c1 6d4d06c1 78181c1 781991c1 7a814866c1 7e4b1c1";
+const attachedNouns="가게 가능성 가랑비 가량 가보 가슴속 감각 강원 개념 개인 거기 거리 거부 걸레질 겉모습 결단 결핍 경쟁 경향 계기 고마움 고양 고의 곳곳 공감 공기 공통점 공휴일 관문 관심사 광고 구속 국경 군인 궁금증 권리 균형 그동안 근황 기력 기류 기쁨 기우제 기한 긴장감 길거리 김치 꼬리 낌새 나날 나머지 나중 낭만 낮잠 노동 놀이터 높이 눈꺼풀 눈살 능력 다육 다음주 다행 단둘 단맛 단점 당사자 대다수 대부분 대중교통 대하 대화 도움 독립 동굴 동기 동료 동문서답 동성동본 동심 동아리 동안 뒷맛 뒷모습 디자이너 디저트 따위 딴사람 때문 떨기 뜬눈 라디오 로맨스 로봇 마련 마을 마음가짐 마음속 막바지 망각 매력 맨몸 머릿속 메모 며느리 몇번 목도리 목숨 목표 몸짓 몹시 못내 무게 문제점 물증 미래 미인 믿음 밑거름 밑바닥 바닥 바보 반딧불 반응 방면 방해 배우자 변덕 별것 보답 보약 복제 봄날 부작용 불륜 불빛 불행 브랜드 블로그 비난 비정상 비판 빈손 빼빼 사이즈 사회생활 새사람 생활 생활용품 샤워 서류 서적 성공 센스 소액 소유 속도 속박 손가락 손길 손재주 손해배상 솜씨 수당 숙소 순서 술집 숨기 스케줄 슬픔 시누이 시럽 시어머니 식도염 식비 식욕 실례 실천 아쉬움 아파트 악수 안내 안보 안정 앞일 애교 애착 야외 약간 양식 양심 양해 어둠 어딘가 어머니 어스름 어장 억지 언어 에너지 여부 여유 여지 영역 영원 영향 옆구리 예감 오해 온수 옷깃 옷장 옷차림 왜곡 외국인 외박 왼손잡이 요구 욕심 용납 용서 운명 움직임 원동력 원인 원점 위장 위치 위통 응시 의도 의외 의욕 의중 의지 이루 이마 이용 인고 인내 일요일 일인자 입맛 자라 자매 자음 잔소리 잠깐 잠재력 잡념 장단점 장르 장벽 재활용 잿빛 저편 정류장 졸음 종목 죄인 주름 주인공 주차장 증거 지압 지우 지우개 지하철 직감 직원 직후 진심 쪽지 차이점 창가 채널 책임 척도 천국 천하 청소기 체조 촬영 최고 최근 최선 최악 충고 치유 침대 카페인 코감기 크기 탄생 패션 편린 평행선 포인트 폭력 프로그램 필수 필연 하객 학기 학력 한가지 한계 한국 한쪽 한편 합격 해바라기 허락 허리띠 험담 현금 현재 혈액형 형편 호구 호르몬 호의 확률 환상 활력소 활용 홧김 회복 후배 휴지 흥미 희생";
 // Candidate construction uses public training statistics and the input code only.
 function buildSyllables(){
   // KS X 1001 Hangul rows B0–C8. A prior only, never exclude other syllables.
@@ -580,7 +581,7 @@ for(const left of ['',...ordinalHeads]){
   }
 }
 const casePairs=new Map(),keepFirst=new Set(caseConflicts.split(' '));
-for(const base of new Set([...caseNouns.split(' '),...placeNouns])){
+for(const base of new Set([...caseNouns.split(' '),...placeNouns,...attachedNouns.split(' ')])){
   const tail=(base.charCodeAt(base.length-1)-44032)%28;
   const pair=(tail?['은','을']:['는','를']).map(s=>base+s);
   const k=encode16(pair[0]);
@@ -1321,7 +1322,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.37 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.38 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1470,7 +1471,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.37',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.38',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
