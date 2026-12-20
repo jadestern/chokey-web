@@ -166,6 +166,7 @@ function pressBig12(k, e) {
   const now = performance.now();
   if (start === null && k === '⌫') return;
   hit(k, e, now, committed.length);
+  if (editPendingKey(k)) return;
 
   if (k === '⌫') {
     del++;
@@ -870,12 +871,17 @@ const dictionary = [...vocab].map(word => [word,encode16(word)]);
 const frequentHeads = ['전화','연락'];
 const headByCode = new Map(frequentHeads.map(w=>[encode16(w),w]));
 const predictionIds = new Map([...vocab,...frequentHeads].map((w,i)=>[w,i+1]));
-function predict() {
-  cands = code ? dictionary.filter(([,s]) => s.startsWith(code))
+const longestDictionaryKey=Math.max(...dictionary.map(([,keys])=>keys.length));
+function predictionsFor(code){
+  const cands = code ? dictionary.filter(([,s]) => s.startsWith(code))
     .sort((a,b) => a[1].length - b[1].length).slice(0,4).map(([word]) => word) : [];
   const head=headByCode.get(code);
   if(head && cands.length && cands.length<4 &&
      cands.every(w=>w.length>head.length && w.startsWith(head)))cands.unshift(head);
+  return cands;
+}
+function predict() {
+  cands=predictionsFor(code);
   checkDone(performance.now());
   draw();
 }
@@ -998,7 +1004,82 @@ const bank = [
 const originalCount = bank.length;
 bank.push(...unseen.flat(), ...extraPairs.flat(), ...contextPools.flat());
 const keyLabels = new Map(BIG16.map(({c,label})=>[c,label]));
+// A selection belongs only to this exact, uncommitted row. A redraw,
+// cancellation or interruption ends it before any further key can apply.
+let pendingEdit=null;
+function replacePendingCode(input,index,replacement){
+  return input.slice(0,index)+replacement+input.slice(index+1);
+}
+function clearPendingSelection(){
+  if(!pendingEdit)return;
+  pendingEdit.key.setAttribute('aria-pressed','false');
+  pendingEdit=null;
+}
+function cancelPending(e){
+  if(!pendingEdit)return;
+  if(e)hit('수정',e,performance.now());
+  sync.event(9,0);
+  clearPendingSelection();
+  $('state').textContent='입력 중';
+  renderCands();
+  stats();
+}
+function selectPending(key,index,input,e){
+  if(!key.isConnected || mode!=='big16'||direct||end!==null||input!==code||
+      cands.length||document.hidden||$('sheet').open||$('records').open)return;
+  if(pendingEdit?.key===key){cancelPending(e);return}
+  stopDeleteRepeat();
+  clearPendingSelection();
+  hit('수정',e,performance.now());
+  sync.event(9,Math.min(index+1,10000));
+  key.setAttribute('aria-pressed','true');
+  const selection=pendingEdit={input,index,key};
+  $('state').textContent=(index+1)+'번째 키 수정 중';
+  const message=document.createElement('span'),cancel=document.createElement('button');
+  message.textContent='새 키를 누르세요';
+  cancel.type='button';
+  cancel.textContent='취소';
+  cancel.onclick=event=>{
+    if(cancel.isConnected && pendingEdit===selection)cancelPending(event);
+  };
+  $('cands').replaceChildren(message,cancel);
+  $('cands').scrollLeft=0;
+  stats();
+}
+function editPendingKey(k){
+  if(!pendingEdit)return false;
+  const {input,index,key}=pendingEdit;
+  if(!key.isConnected || code!==input || direct || cands.length){
+    clearPendingSelection();
+    return false;
+  }
+  if(k===' '||k===input[index]){
+    cancelPending();
+    return true;
+  }
+  clearPendingSelection();
+  if(k==='⌫'){
+    stopDeleteRepeat();
+    del++;
+  }
+  code=replacePendingCode(input,index,k==='⌫'?'':k);
+  sync.event(10,Math.min(index+1,10000),k==='⌫'?0:1);
+  nextCands=[];
+  // Preserve confirmed prefixes before the correction. Reconstruct only
+  // exact dictionary matches the corrected suffix would have passed.
+  for(const prefix of matchedPrefixes.keys()){
+    if(prefix.length>index)matchedPrefixes.delete(prefix);
+  }
+  for(let n=index+1;n<code.length&&n<=longestDictionaryKey;n++){
+    const prefix=code.slice(0,n);
+    const word=predictionsFor(prefix)[0];
+    if(word&&encode16(word)===prefix)matchedPrefixes.set(prefix,word);
+  }
+  predict();
+  return true;
+}
 function showPendingKeys(box, curSpan) {
+  clearPendingSelection();
   if(mode!=='big16' || direct || !code || cands.length || end!==null)return;
   // These are key labels, not inferred letters. Do not feed them back into
   // currentText(), the speed counter, saving, or the prediction engine.
@@ -1007,14 +1088,28 @@ function showPendingKeys(box, curSpan) {
   trail.className='pending-keys';
   trail.setAttribute('role','group');
   trail.setAttribute('aria-label','누른 키');
-  for(const k of code){
+  const input=code;
+  for(let i=0;i<input.length;i++){
+    const k=input[i];
     const key=document.createElement('span');
     key.textContent=keyLabels.get(k);
+    key.setAttribute('role','button');
+    key.tabIndex=0;
+    key.setAttribute('aria-pressed','false');
+    key.setAttribute('aria-label',(i+1)+'번째 '+keyLabels.get(k)+' 수정');
+    key.onclick=e=>selectPending(key,i,input,e);
+    key.onkeydown=e=>{
+      if(e.repeat)return;
+      if(e.key==='Enter'||e.key===' '){
+        e.preventDefault();
+        key.click();
+      }else if(e.key==='Escape'&&pendingEdit)cancelPending(e);
+    };
     trail.append(key);
   }
   box.append(trail);
 }
-const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
+const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보','수정'];
 function hit(k, e, now) {
   sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
   if(direct && k!=='직접' && k!=='후보')direct.edited=true;
@@ -1101,7 +1196,7 @@ function reset(reason='reset') {
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
   for (const m of modes) $('m-'+m).classList.toggle('on',m===mode);
-  $('tip').textContent = ({big16:'후보가 없으면 직접 입력하세요. 기록에서 자동 전송을 설정해요.',
+  $('tip').textContent = ({big16:'오타는 누른 키를 골라 수정해요. 후보가 없으면 직접 입력하세요.',
     samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
   $('count').textContent = (familiar.length ? (familiar[idx]?'복습':'신규') : '연습 문장')+' '+(idx+1)+' / 6';
   $('target').textContent = sentences[idx];
@@ -1128,6 +1223,7 @@ function updatePause(){
   const now=performance.now();
   if(parked || document.hidden || $('sheet').open || $('records').open){
     stopDeleteRepeat();
+    cancelPending();
     paused??=now;
   }else if(paused!==undefined){
     excluded+=now-paused;
@@ -1139,7 +1235,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.34 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.35 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1288,7 +1384,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.34',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.35',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
@@ -1303,6 +1399,16 @@ function practiceSync() {
         norm((e.clientX-rect.left)/rect.width),norm((e.clientY-rect.top)/rect.height));
     },true);
   }
+  // Track positions, not key labels or text. A drag may have a contact
+  // without a selection. Only a completed tap generates event 9.
+  $('typed').addEventListener('pointerdown',e=>{
+    const key=e.target.closest('.pending-keys [role=button]');
+    if(!key || !enabled || end!==null)return;
+    const r=key.getBoundingClientRect();
+    const norm=n=>Math.max(0,Math.min(10000,Math.round(n*10000)));
+    event(0,4,Math.min(10000,[...key.parentNode.children].indexOf(key)+1),
+      norm((e.clientX-r.left)/r.width),norm((e.clientY-r.top)/r.height));
+  },true);
   function finish(outcome,now=practiceNow(),cached=false){
     if(!active)return;
     const row={...active};
