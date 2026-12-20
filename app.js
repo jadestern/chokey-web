@@ -870,7 +870,7 @@ function showCombinations(box){
     let down;
     b.onpointerdown=e=>{
       if(e.button!==0)return;
-      if(box.scrollWidth<=box.clientWidth+1){e.preventDefault();select(e);return}
+      if(!wasScrollable&&box.scrollWidth<=box.clientWidth+1){e.preventDefault();select(e);return}
       if(!e.isPrimary){down=null;return}
       down={id:e.pointerId,x:e.clientX,y:e.clientY,left:box.scrollLeft};
       if(e.isTrusted && !b.hasPointerCapture(e.pointerId))b.setPointerCapture(e.pointerId);
@@ -889,13 +889,36 @@ function showCombinations(box){
     };
   }
   box.scrollLeft=0;
-  const overflow=box.scrollWidth>box.clientWidth+1;
+  // A compacted row must still let the user cancel an original swipe.
+  const wasScrollable=box.scrollWidth>box.clientWidth+1;
+  let overflow=wasScrollable;
   if(overflow){
-    // Expand the last partially visible chip to roughly a half chip.
-    const chips=[...box.children], widest=Math.max(...chips.map(el=>el.offsetWidth));
-    const slots=Math.max(1,Math.min(chips.length-1,Math.floor((box.clientWidth+4)/(widest+4)-.5)));
-    const width=(box.clientWidth-slots*4)/(slots+.5);
-    for(const chip of chips)chip.style.minWidth=Math.max(widest,width)+'px';
+    // Narrow padding only if we can show another complete choice while
+    // keeping the half-button hint, or fit every choice with no scrolling.
+    const chips=[...box.children], widths=chips.map(el=>el.getBoundingClientRect().width);
+    const gap=parseFloat(getComputedStyle(box).columnGap)||4;
+    const available=box.getBoundingClientRect().width, widest=Math.max(...widths);
+    const slots=w=>Math.min(chips.length-1,Math.floor((available+gap)/(w+gap)-.5));
+    const compact=widths.map(w=>Math.max(36,w-4));
+    const narrowest=Math.max(...compact);
+    const fits=compact.reduce((sum,w)=>sum+w,0)+(chips.length-1)*gap<=available;
+    // Keep the prior layout unless the smaller padding gives an extra slot.
+    const normal=Math.max(1,Math.min(chips.length-1,
+      Math.floor((box.clientWidth+4)/(Math.round(widest)+4)-.5)));
+    const more=slots(narrowest);
+    const shrink=fits||more>normal;
+    if(shrink){
+      for(const chip of chips){
+        chip.style.paddingInline='4px';
+        chip.style.minWidth='36px';
+      }
+      overflow=box.scrollWidth>available+1;
+    }
+    if(overflow){
+      const width=shrink ? Math.max(narrowest,(available-more*gap)/(more+.5))
+                         : Math.max(Math.round(widest),(box.clientWidth-normal*4)/(normal+.5));
+      for(const chip of chips)chip.style.minWidth=width+'px';
+    }
     // Undo restores the row for a selected combination. Reveal its button
     // without scrolling the document or moving an already visible choice.
     const previous=chips[words.indexOf(matchedPrefixes.get(input))];
@@ -1223,7 +1246,7 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
@@ -1346,7 +1369,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.39 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.40 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1496,7 +1519,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.39',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.40',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
