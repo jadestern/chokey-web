@@ -386,6 +386,11 @@ function literalSuggestions(input) {
     const alternate=results.find(w=>w.endsWith('래') && T[(w.charCodeAt(w.length-2)-44032)%28]==='ㄹ');
     if(alternate)choices.splice(1,0,alternate);
   }
+  // Preserve the top three polite forms when offering a less frequent ending.
+  if(choices.length===4 && choices.every(w=>w.endsWith('내요'))){
+    const polite=results.find(w=>w.length>=3 && w.endsWith('래요') && T[(w.charCodeAt(w.length-3)-44032)%28]==='ㄹ');
+    if(polite)choices[3]=polite;
+  }
   return choices.slice(0,4);
 }
 
@@ -661,7 +666,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.11 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.12 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -809,7 +814,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.11',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.12',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
