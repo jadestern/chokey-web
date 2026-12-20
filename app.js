@@ -1221,10 +1221,19 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
   // The selected word still seeds direct editing and the next deletion.
   commitBig12(word, cands.includes(word) ? cands.slice() : choices, now);
 }
+// Explicit review links select only public, fixed examples. The fragment
+// never provides free text, a new prediction, or a practice record.
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째']]);
+const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
+const initialDest=location.hash.slice(1);
+// A shared URL may lose its fragment. A known example without an issue
+// must still stay separate from the six scored practice sentences.
+const sample=location.search&&(!initialDest||isChokeyIssue(initialDest))
+  ? samples.get(new URLSearchParams(location.search).get('try')) : undefined;
 const storageKey = 'chokey.web01';
 let scores = {}, batch = [], idx = 0, familiar = [];
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
+  const saved = !sample && JSON.parse(localStorage.getItem(storageKey));
   if (saved?.scores && saved.batch?.length === 6 && saved.batch.every(s => bank.includes(s))) {
     scores = saved.scores; batch = saved.batch;
     idx = Number.isInteger(saved.idx) && saved.idx>=0 && saved.idx<6 ? saved.idx : 0;
@@ -1233,6 +1242,7 @@ try {
   }
 } catch {}
 function save() {
+  if(sample)return;
   try { localStorage.setItem(storageKey,JSON.stringify({scores,batch,idx,familiar})); } catch {}
 }
 const key = (s,m) => JSON.stringify([s,m]);
@@ -1268,7 +1278,7 @@ function round() {
   familiar = batch.map(done);
   idx = 0; save(); return batch;
 }
-let sentences = batch.length ? batch : round();
+let sentences = sample ? [sample] : batch.length ? batch : round();
 let mode = 'big16', start, end, press, del, baseWords, direct, raw, text, committed, code, cands, nextCands;
 function checkDone(now) {
   if (start === null || end !== null || currentText() !== sentences[idx]) return;
@@ -1285,23 +1295,37 @@ function reset(reason='reset') {
   for (const m of modes) $('m-'+m).classList.toggle('on',m===mode);
   $('tip').textContent = ({big16:'오타는 누른 키를 골라 수정해요. 후보가 없으면 직접 입력하세요.',
     samsung:'삼성 단모음의 웹 재현 배열입니다. 같은 문장으로 비교해 보세요.'})[mode];
-  $('count').textContent = (familiar.length ? (familiar[idx]?'복습':'신규') : '연습 문장')+' '+(idx+1)+' / 6';
+  $('count').textContent = sample ? '검토 예시 · 기록 안 함' : (familiar.length ? (familiar[idx]?'복습':'신규') : '연습 문장')+' '+(idx+1)+' / 6';
   $('target').textContent = sentences[idx];
-  $('skip').textContent = idx === 5 ? '다음 묶음' : '다음 문장';
+  $('skip').textContent = sample ? '연습으로' : idx === 5 ? '다음 묶음' : '다음 문장';
   renderPad(); draw();
 }
-function next() { $('note').value = ''; if (++idx === 6) sentences = round(); save(); reset('next'); }
+function next() {
+  if(sample){
+    const dest=location.hash.slice(1);
+    location.replace(location.pathname+(isChokeyIssue(dest)?location.hash:''));
+    return;
+  }
+  $('note').value = '';
+  if (++idx === 6) sentences = round();
+  save(); reset('next');
+}
 for (const m of modes) $('m-'+m).onclick = () => { if (mode!==m) { mode=m; reset('mode'); } };
 $('skip').onclick = next;
 $('reset').onclick = () => reset();
 setInterval(() => { if (start !== null && end === null) stats(); },100);
 
-const dest = location.hash.slice(1);
-if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
-  const [team,issue] = dest.split('/');
-  $('linear').href = 'https://linear.app/'+team+'/issue/'+issue;
-  $('linear').hidden = false;
+function updateIssueLink(){
+  const dest=location.hash.slice(1);
+  const valid=sample ? isChokeyIssue(dest) : /^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest);
+  const link=$('linear');
+  link.hidden=!valid;
+  if(!valid){link.removeAttribute('href');return}
+  const [team,issue]=dest.split('/');
+  link.href='https://linear.app/'+team+'/issue/'+issue;
 }
+updateIssueLink();
+addEventListener('hashchange',updateIssueLink);
 // Only the union of dialog, background, and cached-page intervals is idle.
 // Keep raw key times for Hangul composition, adjust the practice clock alone.
 let paused, parked=false, excluded=0;
@@ -1322,7 +1346,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.38 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.39 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1343,10 +1367,11 @@ $('copy').onclick = async () => {
     $('notice').textContent = '복사 권한이 없어요. 위 기록과 메모를 길게 눌러 복사해 주세요.';
   }
 };
-const sync=practiceSync();
+if(sample)$('record').hidden=true;
+const sync=sample?{finish(){},event(){},show(){}}:practiceSync();
 reset();
 function historyLine() {
-  $('hist').textContent = modes.map(m => {
+  $('hist').textContent = sample?'검토 입력은 저장하거나 전송하지 않아요.':modes.map(m => {
     const r = scores[scoreKey(m)];
     return names[m]+' '+(r ? r.sec+'초 · '+r.n+'타' : '–');
   }).join('   /   ');
@@ -1471,7 +1496,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.38',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.39',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
