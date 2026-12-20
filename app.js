@@ -392,6 +392,20 @@ function literalSuggestions(input, includeMore=false) {
     if(polite)choices[3]=polite;
   }
   const first=choices.slice(0,4);
+  // 순내 and 줄래 share a code. Reserve a visible place for a request,
+  // retaining the first suggestion and any promoted polite ending.
+  if(first.length===4 && /.+순내요?$/.test(first[0])){
+    const request=first[0].replace(/순내(요?)$/,'줄래$1');
+    if(!first.includes(request) && encode16(request)===input){
+      first.splice(first[3].endsWith('래요') ? 2 : 3,1);
+      first.splice(1,0,request);
+    }
+  }
+  // Only reorder the four visible options when the sole -ㄹ래요
+  // competes with three -내요 forms. Space still cannot select a guess.
+  if(first.length===4 && first[3].endsWith('래요') &&
+     T[(first[3].charCodeAt(first[3].length-3)-44032)%28]==='ㄹ' &&
+     first.slice(0,3).every(w=>w.endsWith('내요')))first.unshift(first.pop());
   if(!includeMore)return first;
   // Do not offer an ending promoted to the first row twice.
   return first.concat(results.filter(w=>!first.includes(w)).slice(0,4));
@@ -683,7 +697,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.13 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.14 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -831,7 +845,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.13',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.14',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
