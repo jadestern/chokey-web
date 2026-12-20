@@ -603,7 +603,47 @@ function withComposition(input,previous,old){
   if(boundary>4)extendedRows.set(next,boundary);
   return next;
 }
-function literalSuggestions(input,includeMore=false,previous=''){
+// 에서 and 에저 have identical keys. Wait for the entire ending, then
+// rank just the stem so that attaching the particle can't prune it.
+const locativeCode=encode16('에서');
+// Independently checked place spellings. The bare noun order stays untouched.
+const locativeNames=('서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 전북 '
+  +'전남 경북 경남 제주 수원 성남 강남 홍대 한국 중국 일본 미국 '
+  +'영국 프랑스 독일 캐나다 호주 태국 베트남 인도 대만 유럽 아시아 식당 '
+  +'공항 지하철역 카페 공원 헬스장 학교 회사 병원 영화관 마트 서점 시장 '
+  +'학원 교실 고속도로 경기장 식탁 책상 주차장 공장 은행 지점 근처').split(' ');
+const locativeBases=new Set([...placeNouns,...locativeNames,...caseNouns.split(' ')]);
+function withLocative(input,old){
+  if(!input.endsWith(locativeCode)||input.length<=locativeCode.length||
+     !old.length||rowSize(old)>=7||joinedOrdinals.has(input)||spacedOrdinals.has(input))return old;
+  language??=languageCounts();
+  if(language.reserved.has(input))return old;
+  const row=firstCombinations(old);
+  if(row.length<2)return old;
+  const key=input.slice(0,-locativeCode.length);
+  const stems=baseSuggestions(key);
+  if(!stems.length)return old;
+  const confirmed=stems.find(w=>locativeBases.has(w))||language.best.get(key);
+  const misread=old[0].endsWith('에저');
+  if(!misread&&!confirmed)return old;
+  let base=confirmed;
+  if(!base){
+    let best=-Infinity;
+    for(const stem of stems){
+      const score=support(stem,false);
+      if(score>best){base=stem;best=score;}
+    }
+  }
+  const word=base+'에서';
+  if(word===old[0]||encode16(word)!==input)return old;
+  const protectedWords=row.slice(0,3).filter(w=>w.endsWith('에서'));
+  const front=[...(misread?[]:[old[0]]),word,...protectedWords];
+  const next=[...new Set([...front,...old])];
+  const size=new Set([...row,word]).size;
+  if(size>4)extendedRows.set(next,size);
+  return next;
+}
+function baseSuggestions(input,previous=''){
   let all=combine(input,false);
   const pick=preferredReading(input,all);
   if(pick && pick!==all[0] && encode16(pick)===input){
@@ -611,7 +651,10 @@ function literalSuggestions(input,includeMore=false,previous=''){
     all=[pick,...all.filter(w=>w!==pick)];
     if(extra)extendedRows.set(all,5);
   }
-  all=withComposition(input,previous,all);
+  return withComposition(input,previous,all);
+}
+function literalSuggestions(input,includeMore=false,previous=''){
+  const all=withLocative(input,baseSuggestions(input,previous));
   return includeMore ? all : firstCombinations(all);
 }
 function combine(input, linked) {
@@ -1278,7 +1321,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.36 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.37 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1427,7 +1470,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.36',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.37',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
