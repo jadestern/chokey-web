@@ -411,6 +411,19 @@ function literalSuggestions(input, includeMore=false) {
   if(first.length===4 && first[3].endsWith('래요') &&
      T[(first[3].charCodeAt(first[3].length-3)-44032)%28]==='ㄹ' &&
      first.slice(0,3).every(w=>w.endsWith('내요')))first.unshift(first.pop());
+  // ㄴ and ㄹ share a key. Only prefer the matching question ending
+  // when both readings are already selectable in the first row.
+  const question=first[0]?.match(/([가-힣])(까|가)(요?)$/);
+  if(question){
+    const [,syllable,next,polite]=question, end=(syllable.charCodeAt(0)-44032)%28;
+    // ㄹ + ㄲ can also be split across a syllable boundary as ㄺ + ㄱ.
+    if((T[end]==='ㄴ' && next==='까') || (T[end]==='ㄺ' && next==='가')){
+      const withRieul=String.fromCharCode(syllable.charCodeAt(0)+T.indexOf('ㄹ')-end);
+      const alternate=first[0].slice(0,question.index)+withRieul+'까'+polite;
+      const at=first.indexOf(alternate);
+      if(at>0)first.unshift(...first.splice(at,1));
+    }
+  }
   if(!includeMore)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
   const more=results.filter(w=>!first.includes(w)).slice(0,4);
@@ -783,7 +796,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.19 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.20 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -932,7 +945,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.19',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.20',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
