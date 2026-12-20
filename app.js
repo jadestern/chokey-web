@@ -94,6 +94,7 @@ function draw() {
     curSpan.textContent = cur + trailingSpace;
     box.append(curSpan);
   }
+  showPendingKeys(box, curSpan);
   box.scrollTop = box.scrollHeight;
 
   const expected = goal.split(' ');
@@ -643,6 +644,23 @@ const bank = [
 ];
 const originalCount = bank.length;
 bank.push(...unseen.flat(), ...extraPairs.flat(), ...contextPools.flat());
+const keyLabels = new Map(BIG16.map(({c,label})=>[c,label]));
+function showPendingKeys(box, curSpan) {
+  if(mode!=='big16' || direct || !code || cands.length || end!==null)return;
+  // These are key labels, not inferred letters. Do not feed them back into
+  // currentText(), the speed counter, saving, or the prediction engine.
+  curSpan.textContent=committed.map(item=>item.word).join(' ');
+  const trail=document.createElement('span');
+  trail.className='pending-keys';
+  trail.setAttribute('role','group');
+  trail.setAttribute('aria-label','누른 키');
+  for(const k of code){
+    const key=document.createElement('span');
+    key.textContent=keyLabels.get(k);
+    trail.append(key);
+  }
+  box.append(trail);
+}
 const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
 function hit(k, e, now) {
   sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
@@ -765,7 +783,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.18 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.19 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -914,7 +932,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.18',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.19',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
