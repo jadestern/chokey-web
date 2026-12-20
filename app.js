@@ -360,7 +360,7 @@ function buildSyllables(){
 }
 
 let syllables;
-function literalSuggestions(input) {
+function literalSuggestions(input, includeMore=false) {
   if(input.length<4 || input.length>32)return [];
   syllables??=buildSyllables();
   const paths=Array.from({length:input.length+1},()=>[]);
@@ -391,14 +391,24 @@ function literalSuggestions(input) {
     const polite=results.find(w=>w.length>=3 && w.endsWith('래요') && T[(w.charCodeAt(w.length-3)-44032)%28]==='ㄹ');
     if(polite)choices[3]=polite;
   }
-  return choices.slice(0,4);
+  const first=choices.slice(0,4);
+  if(!includeMore)return first;
+  // Do not offer an ending promoted to the first row twice.
+  return first.concat(results.filter(w=>!first.includes(w)).slice(0,4));
 }
 
 // No preview and no space acceptance. A generated combination is never a
 // dictionary candidate. The ordinary direct-edit path stays available.
 function showCombinations(box){
-  if (mode!=='big16' || direct || end!==null || !code || cands.length || nextCands.length)return false;
-  const words=literalSuggestions(code);
+  const editing=direct, input=editing ? editing.code : code;
+  if(mode!=='big16' || end!==null || !input || editing?.edited)return false;
+  if(editing ? editing.cands.length || editing.nextCands.length : cands.length || nextCands.length)return false;
+  const all=literalSuggestions(input,true);
+  // After undo, show the row that contained the selected word. Direct edit
+  // offers the other row until the first manual edit, including deletion.
+  const restored=all.indexOf(matchedPrefixes.get(input))>=4;
+  const offset=restored!==Boolean(editing) ? 4 : 0;
+  const words=all.slice(offset,offset+4);
   if(!words.length)return false;
   const visible=[];
   for(const w of words){
@@ -416,15 +426,21 @@ function showCombinations(box){
     const rank=visible.push(w);
     b.onpointerdown=e=>{
       e.preventDefault();
-      if(end!==null || direct || encode16(w)!==code)return;
-      hit('후보',e,performance.now());
-      sync.event(7,rank);
-      commitBig12(w,[w],performance.now(),true);
+      if(!b.isConnected || end!==null || direct!==editing || editing?.edited ||
+         encode16(w)!==(editing ? editing.code : code))return;
+      const now=performance.now();
+      hit('후보',e,now);
+      sync.event(7,offset+rank);
+      if(editing){
+        direct=null;
+        renderPad();
+      }
+      commitBig12(w,[w],now,true);
     };
   }
   if(!visible.length)return false;
-  $('state').textContent='조합을 눌러 선택';
-  sync.event(6,visible.length);
+  $('state').textContent=editing ? '직접 입력 또는 조합 선택' : '조합을 눌러 선택';
+  sync.event(6,visible.length,offset);
   return true;
 }
 const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
@@ -560,6 +576,7 @@ bank.push(...unseen.flat(), ...extraPairs.flat(), ...contextPools.flat());
 const actionKeys = [...('0123456789abcdef'+C+V+',. '), '⌫','직접','음절','후보'];
 function hit(k, e, now) {
   sync.event(1,direct?2:mode==='big16'?0:1,actionKeys.indexOf(k)+1);
+  if(direct && k!=='직접' && k!=='후보')direct.edited=true;
   start ??= now; press++;
 }
 function exposure(){
@@ -666,7 +683,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.12 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.13 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -814,7 +831,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.12',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.13',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
