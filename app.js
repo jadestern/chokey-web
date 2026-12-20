@@ -523,12 +523,21 @@ function showCombinations(box){
   // A dictionary prefix still owns the ordinary prediction row. On explicit
   // entry into direct editing, offer the exact syllables before any edits.
   const fromPrediction=Boolean(editing?.cands.length);
-  if(fromPrediction && !all.some(w=>w.length===1 && !editing.cands.includes(w)))return false;
   // After undo, show the row that contained the selected word. Direct edit
   // offers the other row until the first manual edit, including deletion.
   const restored=all.indexOf(matchedPrefixes.get(input))>=4;
   const offset=!fromPrediction && restored!==Boolean(editing) ? 4 : 0;
-  const words=offset ? all.slice(4) : firstCombinations(all);
+  let words=offset ? all.slice(4) : firstCombinations(all);
+  if(fromPrediction){
+    if(words.some(w=>w.length===1)){
+      if(words.every(w=>editing.cands.includes(w)))return false;
+    }else{
+      // Offer only whole syllables already typed, never an automatic suffix.
+      // A full dictionary match keeps its existing direct-edit behavior.
+      if(editing.cands.some(w=>encode16(w)===input))return false;
+      words=words.filter(w=>editing.cands.some(prediction=>prediction.startsWith(w)));
+    }
+  }
   if(!words.length)return false;
   const visible=[];
   for(const w of words){
@@ -856,7 +865,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.23 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.24 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1005,7 +1014,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.23',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.24',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
