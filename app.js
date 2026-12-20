@@ -466,6 +466,13 @@ function actionForm(input){
   return match;
 }
 
+// Hand-selected place and transport terms. Validate the complete reading
+// against independent public lexical evidence in place-forms.cjs.
+const placeNouns=('거리 거실 건물 경찰서 고등학교 골목 기숙사 놀이터 다리 대사관 대학교 도서관 '
+  +'동물원 마을 미술관 백화점 버스 부엌 비행기 빌딩 빌라 사무실 센터 수영장 '
+  +'숙소 술집 스튜디오 시골 아파트 약국 오토바이 옥상 우체국 유치원 입구 자전거 '
+  +'정류장 주방 중학교 지하철 체육관 초등학교 출구 치과 터미널 편의점 해수욕장 호텔').split(' ');
+const placeByCode=new Map(placeNouns.map(w=>[encode16(w),w]));
 let syllables;
 function literalSuggestions(input, includeMore=false) {
   if(input.length<2 || input.length>32)return [];
@@ -532,7 +539,8 @@ function literalSuggestions(input, includeMore=false) {
   }
   const requestGroup=first.length===4 && firstCombinations(first).length===1;
   const action=requestGroup ? null : actionForm(input);
-  if(!includeMore && !requestGroup && !action)return firstCombinations(first);
+  const place=placeByCode.get(input);
+  if(!includeMore && !requestGroup && !action && !place)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
   // Ordinary readings may use the whole beam. The two curated groups
   // reserve slots for alternate stems or an inflected verb below.
@@ -589,7 +597,14 @@ function literalSuggestions(input, includeMore=false) {
     }
     return includeMore ? all : [all[0]];
   }
-  return first.concat(more);
+  const all=first.concat(more);
+  // Never insert a completion or displace a third choice. A missing
+  // reading stays missing until there is independent evidence for it.
+  if(place){
+    const at=all.indexOf(place);
+    if(at>0)[all[0],all[at]]=[all[at],all[0]];
+  }
+  return includeMore ? all : firstCombinations(all);
 }
 
 // The four internal positions stay stable for the direct-edit row.
@@ -1003,7 +1018,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.30 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.31 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1152,7 +1167,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.30',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.31',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
