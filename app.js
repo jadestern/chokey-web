@@ -419,6 +419,11 @@ function buildSyllables(){
   return byCode;
 }
 
+// Attested verb forms in the public frequency sample. Only promote one
+// unambiguous reading among existing alternatives for the same ending.
+const requestVerbs = new Set(('읽어 찾아 들어 적어 찍어 해 봐 빌려 올려 내려 만들어 보여 챙겨 '
+  +'불러 확인해 정리해 준비해 알려 기다려 말해 따라 걸어 먹어 전해 연락해 생각해 받아 시켜 '
+  +'써 모아 들어가 데려다 물어 놀아 맞춰 만나 고쳐 이해해 참아 사 와 들어와 얘기해 일어나 가').split(' '));
 let syllables;
 function literalSuggestions(input, includeMore=false) {
   if(input.length<2 || input.length>32)return [];
@@ -483,12 +488,13 @@ function literalSuggestions(input, includeMore=false) {
       if(at>0)first.unshift(...first.splice(at,1));
     }
   }
-  if(!includeMore)return firstCombinations(first);
+  const requestGroup=first.length===4 && firstCombinations(first).length===1;
+  if(!includeMore && !requestGroup)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
   const more=results.filter(w=>!first.includes(w)).slice(0,4);
   // A whole-word beam can spend every slot on alternative endings.
   // Keep the request ending fixed and reuse paths before that ending.
-  if(firstCombinations(first).length===1 && first.length===4){
+  if(requestGroup){
     const ending=first[0].endsWith('요') ? '줄래요' : '줄래';
     const cut=input.length-encode16(ending).length;
     const variants=[];
@@ -500,7 +506,14 @@ function literalSuggestions(input, includeMore=false) {
       if(variants.length===3)break;
     }
     // Preserve every existing alternative further along the scrolling row.
-    return first.concat(variants,more.filter(w=>!variants.includes(w)));
+    const all=first.concat(variants,more.filter(w=>!variants.includes(w)));
+    const known=w=>w.endsWith(ending) && requestVerbs.has(w.slice(0,-ending.length));
+    const preferred=all.filter(known);
+    if(preferred.length===1){
+      const at=all.indexOf(preferred[0]);
+      if(at>=4)[all[0],all[at]]=[all[at],all[0]];
+    }
+    return includeMore ? all : [all[0]];
   }
   return first.concat(more);
 }
@@ -509,7 +522,8 @@ function literalSuggestions(input, includeMore=false) {
 function firstCombinations(all){
   const request=all[0];
   if(all.length>=4 && /.+줄래요?$/.test(request) &&
-      all[1]===request.replace(/줄래(요?)$/,'순내$1'))return [request];
+      [request,...all.slice(4)].some(w=>/줄래요?$/.test(w) &&
+        all[1]===w.replace(/줄래(요?)$/,'순내$1')))return [request];
   return all.slice(0,4);
 }
 
@@ -534,7 +548,8 @@ function showCombinations(box){
     }else{
       // Offer only whole syllables already typed, never an automatic suffix.
       // A full dictionary match keeps its existing direct-edit behavior.
-      if(editing.cands.some(w=>encode16(w)===input))return false;
+      const exact=editing.cands.find(w=>encode16(w)===input);
+      if(exact && headByCode.get(input)!==exact)return false;
       words=words.filter(w=>editing.cands.some(prediction=>prediction.startsWith(w)));
     }
   }
@@ -634,9 +649,18 @@ const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 
   +'몇 시에 시쯤 한 두 번 장 잔 사진 보내줘 보내 줘요 저녁에 저녁 다시 근처에 근처 카페 커피 밥 먹고 먹지 먹자 뭐 마실까 '
   +'점심 점심은 걸을까 볼게 볼까 좋은 하루 도착하면 도착 바람이 불어 공원 산책 하자 언제 와요 나중에').split(/\s+/));
 const dictionary = [...vocab].map(word => [word,encode16(word)]);
+// Only public headwords with strong standalone evidence and no observed
+// longer competitor. Match at a complete boundary, never at earlier keys.
+// Keep existing dictionary indices stable for previously saved exercises.
+const frequentHeads = ['전화','연락'];
+const headByCode = new Map(frequentHeads.map(w=>[encode16(w),w]));
+const predictionIds = new Map([...vocab,...frequentHeads].map((w,i)=>[w,i+1]));
 function predict() {
   cands = code ? dictionary.filter(([,s]) => s.startsWith(code))
     .sort((a,b) => a[1].length - b[1].length).slice(0,4).map(([word]) => word) : [];
+  const head=headByCode.get(code);
+  if(head && cands.length && cands.length<4 &&
+     cands.every(w=>w.length>head.length && w.startsWith(head)))cands.unshift(head);
   checkDone(performance.now());
   draw();
 }
@@ -782,7 +806,7 @@ function hit(k, e, now) {
   start ??= now; press++;
 }
 function exposure(){
-  sync.event(2,...cands.map(w=>dictionary.findIndex(([word])=>word===w)+1));
+  sync.event(2,...cands.map(w=>predictionIds.get(w) || 0));
 }
 function commitBig12(word, choices, now, combination=false) {
   if (end !== null || !word) return;
@@ -898,7 +922,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.25 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.26 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1047,7 +1071,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.25',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.26',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
