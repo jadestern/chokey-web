@@ -397,12 +397,12 @@ function literalSuggestions(input, includeMore=false) {
   }
   const first=choices.slice(0,4);
   // 순내 and 줄래 share a code. Reserve a visible place for a request,
-  // retaining the first suggestion and any promoted polite ending.
+  // keeping any promoted polite ending available internally.
   if(first.length===4 && /.+순내요?$/.test(first[0])){
     const request=first[0].replace(/순내(요?)$/,'줄래$1');
     if(!first.includes(request) && encode16(request)===input){
       first.splice(first[3].endsWith('래요') ? 2 : 3,1);
-      first.splice(1,0,request);
+      first.unshift(request);
     }
   }
   // Only reorder the four visible options when the sole -ㄹ래요
@@ -410,9 +410,17 @@ function literalSuggestions(input, includeMore=false) {
   if(first.length===4 && first[3].endsWith('래요') &&
      T[(first[3].charCodeAt(first[3].length-3)-44032)%28]==='ㄹ' &&
      first.slice(0,3).every(w=>w.endsWith('내요')))first.unshift(first.pop());
-  if(!includeMore)return first;
+  if(!includeMore)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
   return first.concat(results.filter(w=>!first.includes(w)).slice(0,4));
+}
+
+// The four internal positions stay stable for the direct-edit row.
+function firstCombinations(all){
+  const request=all[0];
+  if(all.length>=4 && /.+줄래요?$/.test(request) &&
+      all[1]===request.replace(/줄래(요?)$/,'순내$1'))return [request];
+  return all.slice(0,4);
 }
 
 // No preview and no space acceptance. A generated combination is never a
@@ -430,7 +438,7 @@ function showCombinations(box){
   // offers the other row until the first manual edit, including deletion.
   const restored=all.indexOf(matchedPrefixes.get(input))>=4;
   const offset=!fromPrediction && restored!==Boolean(editing) ? 4 : 0;
-  const words=all.slice(offset,offset+4);
+  const words=offset ? all.slice(4,8) : firstCombinations(all);
   if(!words.length)return false;
   const visible=[];
   for(const w of words){
@@ -699,13 +707,25 @@ if (/^[a-z0-9-]+\/[A-Z][A-Z0-9]*-\d+$/.test(dest)) {
   $('linear').href = 'https://linear.app/'+team+'/issue/'+issue;
   $('linear').hidden = false;
 }
-let paused;
-function practiceNow(){
-  return ($('sheet').open || $('records').open) && paused!==undefined ? paused : performance.now();
+// Only the union of dialog, background, and cached-page intervals is idle.
+// Keep raw key times for Hangul composition, adjust the practice clock alone.
+let paused, parked=false, excluded=0;
+function practiceNow(){return paused ?? performance.now()}
+function updatePause(){
+  const now=performance.now();
+  if(parked || document.hidden || $('sheet').open || $('records').open){
+    paused??=now;
+  }else if(paused!==undefined){
+    excluded+=now-paused;
+    if(start!==null && end===null)start+=now-Math.max(start,paused);
+    paused=undefined;
+  }
 }
+document.addEventListener('visibilitychange',updatePause);
+addEventListener('pagehide',()=>{parked=true;updatePause()});
+addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  paused = performance.now();
-  const lines = ['초키 WEB 02.15 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.16 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -713,10 +733,10 @@ $('feedback').onclick = () => {
   if (end === null) lines.push(start === null ? '입력 전' : '입력 중 · '+press+'타 · 지우기 '+del+'회');
   $('summary').textContent = lines.join('\n');
   $('notice').textContent = $('linear').hidden ? '복사한 내용을 대화에 붙여 넣어 주세요.' : '복사 후 Linear 이슈의 댓글에 붙여 넣어 주세요.';
-  $('sheet').showModal();
+  $('sheet').showModal();updatePause();
 };
-$('close').onclick = () => $('sheet').close();
-$('sheet').onclose = () => { if (start !== null && end === null) start += performance.now()-paused; paused=undefined; };
+$('close').onclick = () => { $('sheet').close();updatePause(); };
+$('sheet').onclose = updatePause;
 $('copy').onclick = async () => {
   const summary = [$('summary').textContent,$('note').value.trim()].filter(Boolean).join('\n');
   try {
@@ -788,7 +808,7 @@ function practiceSync() {
   // Keep rejected bodies on this device. Recheck them on manual retry or reload.
   const rejected=new Set();
   async function flush(){
-    if(!enabled || sending)return;
+    if(!enabled || sending || parked)return;
     clearTimeout(retry);
     sending=true;
     try{
@@ -804,7 +824,9 @@ function practiceSync() {
           rejected.add(k);
           continue;
         }
-        localStorage.removeItem(k);
+        // A restored tab can replace the pending exit with its completion
+        // while a second tab is still sending the older snapshot.
+        if(localStorage.getItem(k)===body)localStorage.removeItem(k);
         put('last',new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
       }
       const remaining=pending();
@@ -842,18 +864,17 @@ function practiceSync() {
   });
   $('retry').onclick=()=>{ rejected.clear(); flush(); };
   $('record').onclick=()=>{
-    paused=performance.now();
-    show();$('records').showModal();
+    show();$('records').showModal();updatePause();
   };
-  $('closeRecords').onclick=()=>$('records').close();
+  $('closeRecords').onclick=()=>{ $('records').close();updatePause(); };
   $('records').onclose=$('sheet').onclose;
   function event(kind,...values){
     if(!enabled || end!==null || !bank.includes(sentences[idx]))return;
-    const now=performance.now();
+    const now=practiceNow()-excluded;
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.15',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.16',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
@@ -868,10 +889,10 @@ function practiceSync() {
         norm((e.clientX-rect.left)/rect.width),norm((e.clientY-rect.top)/rect.height));
     },true);
   }
-  function finish(outcome,now=practiceNow()){
+  function finish(outcome,now=practiceNow(),cached=false){
     if(!active)return;
-    const row=active;
-    active=null;
+    const row={...active};
+    if(!cached)active=null;
     Object.assign(row,{outcome,ms:start===null?0:Math.max(0,Math.round(now-start)),n:press,del});
     try{
       if(!stored('off')){
@@ -881,9 +902,19 @@ function practiceSync() {
       }
     }catch{storageError()}
   }
-  addEventListener('pagehide',()=>finish('exit'));
+  // Keep an exit snapshot if the cached document is discarded. On a
+  // real restoration, keep the in-memory attempt and its original ID.
+  addEventListener('pagehide',e=>finish('exit',practiceNow(),e.persisted));
   addEventListener('online',flush);
-  addEventListener('pageshow',flush);
+  addEventListener('pageshow',e=>{
+    if(e.persisted && active){
+      try{
+        if(stored('off')){enabled=false;active=null}
+        else localStorage.removeItem(queue+active.id);
+      }catch{storageError()}
+    }
+    flush();
+  });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
   try{
     if(location.hash.startsWith('#pair='))history.replaceState(null,'',location.pathname+location.search);
