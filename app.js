@@ -185,6 +185,7 @@ function pressBig12(k, e) {
           cands = [];
           matchedPrefixes.set(code, prev.word);
         } else cands = [prev.word, ...prev.cands.filter(w => w !== prev.word)];
+        if (prev.pair) choicePairs.set(cands, prev.pair);
       } else {
 
         direct = { parts: directParts(prev.word), code: '', cands: [], nextCands: [], restore: prev };
@@ -643,19 +644,36 @@ function showCombinations(box){
     }
   }
   if(!words.length)return false;
+  // Undo of a short choice restores the long prediction beside it.
+  // Keep cands empty: space must not silently select a longer word.
+  const pair=!editing && !offset && choicePairs.get(cands);
+  const alternate=pair && words.includes(pair.short) ? pair.long : null;
+  if(alternate){
+    words=[alternate,pair.short,...words.filter(w=>w!==pair.short)];
+    sync.event(2,predictionIds.get(alternate));
+  }
   const visible=[];
   for(const w of words){
     const b=document.createElement('button');
     b.type='button'; b.className='combination';
     b.textContent=w;
-    b.setAttribute('aria-label','조합 선택 '+w);
+    const prediction=w===alternate;
+    if(!prediction)b.setAttribute('aria-label','조합 선택 '+w);
     box.append(b);
-    const rank=visible.push(w);
+    const rank=prediction ? 1 : visible.push(w);
     const select=e=>{
       if(!b.isConnected || end!==null || direct!==editing || editing?.edited ||
-         encode16(w)!==(editing ? editing.code : code))return;
+         input!==(editing ? editing.code : code))return;
+      if(prediction){
+        if(choicePairs.get(cands)!==pair)return;
+      }else if(encode16(w)!==input)return;
       const now=performance.now();
       hit('후보',e,now);
+      if(prediction){
+        sync.event(3,1,rank);
+        commitBig12(w,[w],now);
+        return;
+      }
       sync.event(7,offset+rank);
       if(editing){
         direct=null;
@@ -696,7 +714,7 @@ function showCombinations(box){
     for(const chip of chips)chip.style.minWidth=Math.max(widest,width)+'px';
     // Undo restores the row for a selected combination. Reveal its button
     // without scrolling the document or moving an already visible choice.
-    const previous=chips[visible.indexOf(matchedPrefixes.get(input))];
+    const previous=chips[words.indexOf(matchedPrefixes.get(input))];
     if(previous){
       const clip=box.getBoundingClientRect(), r=previous.getBoundingClientRect();
       if(r.right>clip.right+.5)box.scrollLeft=Math.ceil(r.right-clip.right);
@@ -707,13 +725,17 @@ function showCombinations(box){
   return true;
 }
 
+// A fresh prediction list starts with no extra history. Direct edit
+// cancellation restores the original list. Nothing is persisted.
+const choicePairs=new WeakMap();
+
 // Keep the normal predictions and space behavior unchanged. A short form is
 // optional and may use only space that the existing buttons do not need.
 function offerShortWord(){
-  if(mode!=='big16'||direct||end!==null||code.length<4||!cands.length||
-     cands.some(w=>encode16(w)===code))return;
-  const input=code;
-  const word=firstCombinations(literalSuggestions(input,true)).find(w=>
+  if(mode!=='big16'||direct||end!==null||code.length<4||!cands.length)return;
+  const input=code, pair=choicePairs.get(cands);
+  if(!pair && cands.some(w=>encode16(w)===input))return;
+  const word=pair?.short ?? firstCombinations(literalSuggestions(input,true)).find(w=>
     w.length>1 && cands.some(prediction=>prediction.startsWith(w)));
   if(!word)return;
   const box=$('cands'),existing=[...box.children];
@@ -730,6 +752,7 @@ function offerShortWord(){
      b.getBoundingClientRect().right>box.getBoundingClientRect().right+1){
     b.remove();return;
   }
+  if(!pair && cands.length===1)choicePairs.set(cands,{short:word,long:cands[0]});
   sync.event(6,1,0);
   b.onpointerdown=e=>{
     if(e.button!==0||!b.isConnected||direct||end!==null||code!==input)return;
@@ -906,12 +929,14 @@ function exposure(){
 }
 function commitBig12(word, choices, now, combination=false) {
   if (end !== null || !word) return;
-  committed.push({word, cands:choices, code:encode16(word), combination});
+  const shown = choicePairs.get(cands);
+  const pair = shown && (word===shown.short || word===shown.long) ? shown : undefined;
+  committed.push({word, cands:choices, code:encode16(word), combination, pair});
   code = ''; cands = [];
   checkDone(now); draw();
 }
 function acceptWord(word, choices, source, e, now = performance.now()) {
-  if (end !== null) return;
+  if (end !== null || (e?.currentTarget && !e.currentTarget.isConnected)) return;
   if (source !== 'space') hit('후보', e, now);
   sync.event(3,source==='space'?0:1,cands.indexOf(word)+1);
   // Keep the other visible predictions as alternatives after one backspace.
@@ -1018,7 +1043,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.31 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.32 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1167,7 +1192,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.31',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.32',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
