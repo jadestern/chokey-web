@@ -424,6 +424,13 @@ function buildSyllables(){
 const requestVerbs = new Set(('읽어 찾아 들어 적어 찍어 해 봐 빌려 올려 내려 만들어 보여 챙겨 '
   +'불러 확인해 정리해 준비해 알려 기다려 말해 따라 걸어 먹어 전해 연락해 생각해 받아 시켜 '
   +'써 모아 들어가 데려다 물어 놀아 맞춰 만나 고쳐 이해해 참아 사 와 들어와 얘기해 일어나 가').split(' '));
+// Secondary evidence: action forms attested with other suffixes in
+// the public training split. Don't override an established first choice.
+const requestPrefixes = new Set(('가려 가르쳐 감싸 같이해 갚아 거절해 건네 검색해 결정해 계속해 골라 공유해 관리해 구별해 구분해 '
+  +'구워 구해 그만해 기도해 기억해 기울여 길러 깎아 꾸며 끊어 끓여 날려 남겨 낮춰 넣어 '
+  +'녹여 높여 놓아 눌러 다녀와 다독여 담아 답장해 대답해 대화해 덜어 도와 돌려 드려 들려 '
+  +'멈춰 밀어 바꿔 보내 붙여 비워 사다 살려 설명해 세워 소개해 알아봐 열어 잊어 잡아 '
+  +'전화해 접어 정해 지워 지켜 채워 청소해 치워 키워 풀어 해결해').split(' '));
 let syllables;
 function literalSuggestions(input, includeMore=false) {
   if(input.length<2 || input.length>32)return [];
@@ -509,9 +516,21 @@ function literalSuggestions(input, includeMore=false) {
     const all=first.concat(variants,more.filter(w=>!variants.includes(w)));
     const known=w=>w.endsWith(ending) && requestVerbs.has(w.slice(0,-ending.length));
     const preferred=all.filter(known);
-    if(preferred.length===1){
-      const at=all.indexOf(preferred[0]);
+    let winner=preferred.length===1 ? preferred[0] : null;
+    if(!preferred.length){
+      // Check the entire stem beam before truncating the visible alternatives.
+      // Ambiguous stems keep their existing order.
+      const stems=paths[cut].filter(({word})=>requestVerbs.has(word)||requestPrefixes.has(word));
+      if(stems.length===1)winner=stems[0].word+ending;
+    }
+    if(winner && encode16(winner)===input){
+      const at=all.indexOf(winner);
       if(at>=4)[all[0],all[at]]=[all[at],all[0]];
+      else if(at<0){
+        // Keep every previous choice, including the former first reading.
+        all.push(all[0]);
+        all[0]=winner;
+      }
     }
     return includeMore ? all : [all[0]];
   }
@@ -922,7 +941,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.26 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.27 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1071,7 +1090,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.26',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.27',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
