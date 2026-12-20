@@ -534,7 +534,9 @@ function literalSuggestions(input, includeMore=false) {
   const action=requestGroup ? null : actionForm(input);
   if(!includeMore && !requestGroup && !action)return firstCombinations(first);
   // Do not offer an ending promoted to the first row twice.
-  const more=results.filter(w=>!first.includes(w)).slice(0,4);
+  // Ordinary readings may use the whole beam. The two curated groups
+  // reserve slots for alternate stems or an inflected verb below.
+  const more=results.filter(w=>!first.includes(w)).slice(0,action||requestGroup ? 4 : 8);
   if(action && encode16(action)===input){
     // Preserve the old order for every other reading, including the one
     // moving from the fourth visible button to the first direct button.
@@ -677,6 +679,13 @@ function showCombinations(box){
     const slots=Math.max(1,Math.min(chips.length-1,Math.floor((box.clientWidth+4)/(widest+4)-.5)));
     const width=(box.clientWidth-slots*4)/(slots+.5);
     for(const chip of chips)chip.style.minWidth=Math.max(widest,width)+'px';
+    // Undo restores the row for a selected combination. Reveal its button
+    // without scrolling the document or moving an already visible choice.
+    const previous=chips[visible.indexOf(matchedPrefixes.get(input))];
+    if(previous){
+      const clip=box.getBoundingClientRect(), r=previous.getBoundingClientRect();
+      if(r.right>clip.right+.5)box.scrollLeft=Math.ceil(r.right-clip.right);
+    }
   }
   $('state').textContent=overflow ? '옆으로 밀어 조합 선택' : editing ? '직접 입력 또는 조합 선택' : '조합을 눌러 선택';
   sync.event(6,visible.length,offset);
@@ -994,7 +1003,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.29 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.30 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1143,7 +1152,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.29',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.30',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
