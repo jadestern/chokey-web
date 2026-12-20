@@ -103,7 +103,7 @@ function draw() {
     : cur.length > 1 && !goal.startsWith(cur.slice(0, -1));
   box.classList.toggle('bad', wrong);
   $('state').textContent = end !== null ? '완료!' : direct ? '직접 입력 중' : (start === null ? '준비' : '입력 중');
-  historyLine(); renderCands(); stats();
+  historyLine(); renderCands(); offerShortWord(); stats();
 }
 
 function renderCands() { if (mode==="big16" && !direct && code && cands.length) exposure();
@@ -595,6 +595,39 @@ function showCombinations(box){
   sync.event(6,visible.length,offset);
   return true;
 }
+
+// Keep the normal predictions and space behavior unchanged. A short form is
+// optional and may use only space that the existing buttons do not need.
+function offerShortWord(){
+  if(mode!=='big16'||direct||end!==null||code.length<4||!cands.length||
+     cands.some(w=>encode16(w)===code))return;
+  const input=code;
+  const word=firstCombinations(literalSuggestions(input,true)).find(w=>
+    w.length>1 && cands.some(prediction=>prediction.startsWith(w)));
+  if(!word)return;
+  const box=$('cands'),existing=[...box.children];
+  const prior=existing.map(el=>el.getBoundingClientRect());
+  const b=document.createElement('button');
+  b.type='button';b.className='combination short-word';b.textContent=word;
+  b.setAttribute('aria-label','조합 선택 '+word);
+  box.append(b);
+  const moved=existing.some((el,i)=>{
+    const r=el.getBoundingClientRect();
+    return r.left!==prior[i].left||r.width!==prior[i].width;
+  });
+  if(moved||box.scrollWidth>box.clientWidth+1||b.scrollWidth>b.clientWidth+1||
+     b.getBoundingClientRect().right>box.getBoundingClientRect().right+1){
+    b.remove();return;
+  }
+  sync.event(6,1,0);
+  b.onpointerdown=e=>{
+    if(e.button!==0||!b.isConnected||direct||end!==null||code!==input)return;
+    e.preventDefault();
+    const now=performance.now();
+    hit('후보',e,now);sync.event(7,1);
+    commitBig12(word,[word],now,true);
+  };
+}
 const vocab = new Set(('오늘 내일 우리 안녕 이제 먼저 가는 중에 학교 오늘도 고마워 내일은 날씨가 날씨는 날이 좋아 좋아요 정말 많이 '
   +'다음 주에 주말에 이번 다음에 만나요 만나자 만날까 같이 가자 가요 시간 되면 알려줘 알려주세요 전화할게 연락할게 전화해 '
   +'나 너 네 응 아니 잘 어디 지금 저는 곧 바로 왔어 중이야 집에 가서 집으로 가고 있어 있어요 이따 조금만 기다려 기다려요 줘 '
@@ -865,7 +898,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.24 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.25 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1014,7 +1047,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.24',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.25',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
