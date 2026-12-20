@@ -430,7 +430,13 @@ const requestPrefixes = new Set(('가려 가르쳐 감싸 같이해 갚아 거�
   +'구워 구해 그만해 기도해 기억해 기울여 길러 깎아 꾸며 끊어 끓여 날려 남겨 낮춰 넣어 '
   +'녹여 높여 놓아 눌러 다녀와 다독여 담아 답장해 대답해 대화해 덜어 도와 돌려 드려 들려 '
   +'멈춰 밀어 바꿔 보내 붙여 비워 사다 살려 설명해 세워 소개해 알아봐 열어 잊어 잡아 '
-  +'전화해 접어 정해 지워 지켜 채워 청소해 치워 키워 풀어 해결해').split(' '));
+  +'전화해 접어 정해 지워 지켜 채워 청소해 치워 키워 풀어 해결해 '
+  +'꺼내 나눠 나와 달래 돌아와 떠올려 마셔 막아 만져 말씀해 맞장구쳐 모여 버려 부탁해 '
+  +'뽑아 세어 쉬어 웃어 입어 잘라 주워 차단해 찾아봐 초대해 축하해 팔아').split(' '));
+// If only one occurrence supports a stem, keep the first choice and
+// use a spare slot in the direct row only when that reading was missing.
+const requestFallback = new Set(('다듬어 돌봐 바래다 안아 옮겨 움직여 입혀 주문해 차려 참석해 쳐다봐 '
+  +'토닥여 펼쳐 평가해 할인해 함께해 해석해 헤아려').split(' '));
 let syllables;
 function literalSuggestions(input, includeMore=false) {
   if(input.length<2 || input.length>32)return [];
@@ -530,6 +536,17 @@ function literalSuggestions(input, includeMore=false) {
         // Keep every previous choice, including the former first reading.
         all.push(all[0]);
         all[0]=winner;
+      }
+    }
+    if(includeMore && all.length<12){
+      const extra=paths[cut].filter(({word})=>requestFallback.has(word));
+      if(extra.length===1){
+        const candidate=extra[0].word+ending;
+        if(!all.includes(candidate) && encode16(candidate)===input){
+          // Keep the main reading, and don't bury the only attested
+          // alternative offscreen. Older direct choices stay in order.
+          all.splice(4,0,candidate);
+        }
       }
     }
     return includeMore ? all : [all[0]];
@@ -941,7 +958,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.27 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.28 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1090,7 +1107,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.27',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.28',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
