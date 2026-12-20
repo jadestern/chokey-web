@@ -233,8 +233,13 @@ function openDirect() {
   for (const word of matchedPrefixes.values()) seed = word;
   const parts = [...seed].map(ch => {
     const cp = ch.charCodeAt(0) - 44032;
-    return [...(C[Math.floor(cp / 588)] + V[Math.floor(cp % 588 / 28)] + (T[cp % 28] === '_' ? '' : T[cp % 28]))]
-      .map((k, i) => ({ k, t: i * 500 - 3000 }));
+    const first = C[Math.floor(cp / 588)], vowel = V[Math.floor(cp % 588 / 28)];
+    const final = cp % 28 ? T[cp % 28] : '';
+
+    const tail = final === 'ㄲ' || final === 'ㅆ' ? final : (SPLIT16[final] || final);
+    const keys = first + (SPLIT16[vowel] || vowel) + tail;
+
+    return [...keys].map((k, i) => ({ k, t: i * 160 - 3000 }));
   });
   direct = { parts: parts.length ? parts : [[]], code, cands, nextCands };
   hit('직접', null, now, committed.length);
@@ -796,7 +801,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.20 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.21 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -945,7 +950,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.20',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.21',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
