@@ -361,8 +361,12 @@ function buildSyllables(){
 
 let syllables;
 function literalSuggestions(input, includeMore=false) {
-  if(input.length<4 || input.length>32)return [];
+  if(input.length<2 || input.length>32)return [];
   syllables??=buildSyllables();
+  // A one-syllable code has at most four readings. It cannot encode
+  // a second syllable, so this path never displaces a longer combination.
+  const single=syllables.get(input);
+  if(single)return single.slice().sort((a,b)=>b.score-a.score).map(o=>o.ch);
   const paths=Array.from({length:input.length+1},()=>[]);
   paths[0]=[{word:'',score:0}];
   for(let end=2;end<=input.length;end++){
@@ -416,12 +420,16 @@ function literalSuggestions(input, includeMore=false) {
 function showCombinations(box){
   const editing=direct, input=editing ? editing.code : code;
   if(mode!=='big16' || end!==null || !input || editing?.edited)return false;
-  if(editing ? editing.cands.length || editing.nextCands.length : cands.length || nextCands.length)return false;
+  if(editing ? editing.nextCands.length : cands.length || nextCands.length)return false;
   const all=literalSuggestions(input,true);
+  // A dictionary prefix still owns the ordinary prediction row. On explicit
+  // entry into direct editing, offer the exact syllables before any edits.
+  const fromPrediction=Boolean(editing?.cands.length);
+  if(fromPrediction && !all.some(w=>w.length===1 && !editing.cands.includes(w)))return false;
   // After undo, show the row that contained the selected word. Direct edit
   // offers the other row until the first manual edit, including deletion.
   const restored=all.indexOf(matchedPrefixes.get(input))>=4;
-  const offset=restored!==Boolean(editing) ? 4 : 0;
+  const offset=!fromPrediction && restored!==Boolean(editing) ? 4 : 0;
   const words=all.slice(offset,offset+4);
   if(!words.length)return false;
   const visible=[];
@@ -697,7 +705,7 @@ function practiceNow(){
 }
 $('feedback').onclick = () => {
   paused = performance.now();
-  const lines = ['초키 WEB 02.14 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.15 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -845,7 +853,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.14',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.15',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
