@@ -185,6 +185,10 @@ function pressBig12(k, e) {
           cands = [];
           matchedPrefixes.set(code, prev.word);
         } else cands = [prev.word, ...prev.cands.filter(w => w !== prev.word)];
+      } else {
+
+        direct = { parts: directParts(prev.word), code: '', cands: [], nextCands: [], restore: prev };
+        renderPad();
       }
     }
     draw();
@@ -217,7 +221,11 @@ function attachRepeat(b, fn) {
     b.setPointerCapture(e.pointerId);
     b.classList.add('down');
     fn(e);
-    delay = setTimeout(() => { repeat = setInterval(() => { if (end === null) fn(); else stop(); }, 75); }, 340);
+
+    if (!b.isConnected) return stop();
+    delay = setTimeout(() => {
+      repeat = setInterval(() => { if (b.isConnected && end === null) fn(); else stop(); }, 75);
+    }, 340);
   };
   b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
 }
@@ -226,21 +234,30 @@ function directText() {
   return direct.parts.map(part => compose(part, false)).join('');
 }
 
-function openDirect() {
-  if (end !== null) return;
-  const now = performance.now();
-  let seed = '';
-  for (const word of matchedPrefixes.values()) seed = word;
-  const parts = [...seed].map(ch => {
+function directParts(seed) {
+
+  const replay = keys => [...keys].map((k, i) => ({ k, t: i * 160 - 3000 }));
+  return [...seed].map(ch => {
     const cp = ch.charCodeAt(0) - 44032;
+    if (cp < 0 || cp >= 11172) {
+      const keys = V.includes(ch) ? (SPLIT16[ch] || ch) : ch;
+      return replay(keys);
+    }
     const first = C[Math.floor(cp / 588)], vowel = V[Math.floor(cp % 588 / 28)];
     const final = cp % 28 ? T[cp % 28] : '';
 
     const tail = final === 'ㄲ' || final === 'ㅆ' ? final : (SPLIT16[final] || final);
     const keys = first + (SPLIT16[vowel] || vowel) + tail;
-
-    return [...keys].map((k, i) => ({ k, t: i * 160 - 3000 }));
+    return replay(keys);
   });
+}
+
+function openDirect() {
+  if (end !== null) return;
+  const now = performance.now();
+  let seed = '';
+  for (const word of matchedPrefixes.values()) seed = word;
+  const parts = directParts(seed);
   direct = { parts: parts.length ? parts : [[]], code, cands, nextCands };
   hit('직접', null, now, committed.length);
 
@@ -253,7 +270,10 @@ function leaveDirect(cancel, automatic = false) { sync.event(automatic?8:cancel?
   const state = direct;
   const word = directText();
   direct = null;
-  if (cancel) { code = state.code; cands = state.cands; nextCands = state.nextCands; }
+  if (cancel) {
+    if (state.restore) committed.push(state.restore);
+    code = state.code; cands = state.cands; nextCands = state.nextCands;
+  }
   renderPad();
   if (!cancel && word) commitBig12(word, [word], performance.now());
   else draw();
@@ -276,6 +296,18 @@ function pressDirect(k, e) {
   draw();
 }
 
+
+
+function bindPadClick(button, action) {
+  let startedHere = false;
+  button.onpointerdown = () => { startedHere = true; };
+  button.onpointercancel = () => { startedHere = false; };
+  button.onclick = e => {
+    if (startedHere || e.detail === 0) action();
+    startedHere = false;
+  };
+}
+
 function renderSamsung(pad) {
   const editing = !!direct;
   const input = editing ? pressDirect : pressJamo;
@@ -285,7 +317,7 @@ function renderSamsung(pad) {
     b.style.cssText = `left:${x/10.8}%;top:${y/8.16}%;width:${w/10.8}%;height:${h/8.16}%`;
     b.textContent = label;
     b.className = V.includes(k) ? 'v' : /^[가-힣0-9 ]|⌫/.test(k) ? 'fn' : '';
-    if (action) b.onclick = action;
+    if (action) bindPadClick(b, action);
     else if (k === '⌫') attachRepeat(b, e => input(k, e));
     else {
       b.onpointerdown = e => { e.preventDefault(); b.classList.add('down'); input(k, e); };
@@ -340,7 +372,7 @@ function renderPad() {
 
   const nx = document.createElement('button');
   nx.textContent = '직접 입력'; nx.className = 'fn';
-  nx.onclick = openDirect;
+  bindPadClick(nx, openDirect);
   pad.append(nx);
 }
 
@@ -801,7 +833,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.21 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
+  const lines = ['초키 WEB 02.22 · 문장 '+(bank.indexOf(sentences[idx])+1)+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -950,7 +982,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.21',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.22',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
