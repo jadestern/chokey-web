@@ -1131,10 +1131,11 @@ function textWithPreview(items,preview) {
 // A panel never owns an unfinished Korean word. Its keys are available only
 // between confirmed units. Reuse the same header space as predictions.
 let extraPad='';
+// Keep the common keys fixed. Each bracket pair opens on the left.
 const symbols=[
-  ['.',',','?','!','…',':',';','~','♡','ㆍ','-','+','%','/','₩'],
-  ['@','#','_','/','=','(',')','[',']','&','*','$','€','¥','£'],
-  ['<','>','{','}','|','"',"'",String.fromCharCode(92),'^','※','·','°','×','÷','→']
+  ['.',',','?','!','…',':',';','~','@','ㆍ','-','+','%','/','₩'],
+  ['(',')','[',']','=','{','}','<','>','&','*','#','_',"'","|"],
+  ['$','€','¥','£','₩','"',"'","\\",'^','※','·','°','×','÷','→']
 ];
 function extraUnit(unit){
   return !!(unit?.digit||unit?.space||unit?.symbol||unit?.inserted);
@@ -1356,6 +1357,7 @@ function createEmojiPicker(storage){
 // The host commits one complete glyph and remembers it only after acceptance.
 function renderEmojiPanel(pad,picker,onPick,onBack){
   pad.className='pad extra emoji-panel';
+  fitEmojiSearch();
   function button(text,action){
     const b=document.createElement('button');
     b.type='button';
@@ -1420,6 +1422,24 @@ function renderEmojiPanel(pad,picker,onPick,onBack){
   }
   pad.append(tools,tabs,grid);
   update();
+}
+
+// A phone keyboard may shrink only the visual viewport. Match its current
+// bounds without rebuilding the search field or interfering with pinch zoom.
+function fitEmojiSearch(){
+  if(extraPad!=='emoji')return;
+  const view=window.visualViewport;
+  const main=document.querySelector('main');
+  const fit=view&&view.scale===1&&view.height>0&&(view.height<innerHeight-1||view.height<220);
+  if(fit){
+    main.style.setProperty('--search-top',Math.max(0,view.offsetTop)+'px');
+    main.style.setProperty('--search-height',view.height+'px');
+  }else{
+    main.style.removeProperty('--search-top');
+    main.style.removeProperty('--search-height');
+  }
+  main.classList.toggle('short-search',Boolean(fit&&view.height<220));
+  main.classList.toggle('tiny-search',Boolean(fit&&view.height<146));
 }
 
 // Web examples only. Keep one instance across keypad/panel changes.
@@ -1954,7 +1974,7 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!'],['emoji','좋아👍🏽'],['suggest','오이🥒'],['paste',pasteExample],['bookmarks','한국어로']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!'],['dev','@({[]})'],['emoji','좋아👍🏽'],['suggest','오이🥒'],['paste',pasteExample],['bookmarks','한국어로']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
@@ -1965,6 +1985,8 @@ let emojiStore;
 if(!sample){try{emojiStore=window.localStorage}catch{}}
 const emojiPicker=createEmojiPicker(emojiStore);
 addEventListener('pagehide',closeToolSession);
+window.visualViewport?.addEventListener('resize',fitEmojiSearch);
+window.visualViewport?.addEventListener('scroll',fitEmojiSearch);
 const storageKey = 'chokey.web01';
 let scores = {}, batch = [], idx = 0, familiar = [];
 try {
@@ -2087,7 +2109,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.47 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.48 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -2237,7 +2259,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.47',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.48',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }

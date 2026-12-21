@@ -229,6 +229,28 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
   .pad.emoji-panel{grid-template-rows:36px 34px minmax(0,1fr);gap:2px}
   .pad.emoji-panel .emoji-grid{grid-auto-rows:44px}
 }
+
+/* Keep the search controls and the first result within the visible area.
+   These rules stop applying as soon as the user returns to the 16 keys. */
+main:has(.emoji-panel){
+  top:var(--search-top,0);bottom:auto;height:var(--search-height,100dvh);
+}
+aside:has(.emoji-panel){
+  display:flex;flex-direction:column;max-height:100%
+}
+aside:has(.emoji-panel) .bar{flex:none}
+.pad.extra.emoji-panel{min-height:0}
+main.short-search:has(.emoji-panel) section,
+main.short-search:has(.emoji-panel) .bar{display:none}
+main.short-search aside:has(.emoji-panel){padding-block:4px}
+main.short-search .pad.extra.emoji-panel{
+  height:min(100dvh,var(--search-height));grid-template-rows:36px 34px minmax(0,1fr);gap:2px
+}
+main.short-search .pad.emoji-panel .emoji-grid{grid-auto-rows:44px}
+/* In very short landscape views, keep the close button and search results.
+   The category row returns when the phone keyboard is dismissed. */
+main.tiny-search .pad.emoji-panel .emoji-tabs{display:none}
+main.tiny-search .pad.extra.emoji-panel{grid-template-rows:36px minmax(0,1fr)}
 /* Keep the inherited .pad.extra height. Only the phrase list scrolls. */
 .pad.extra.phrase-panel{
   grid-template-columns:minmax(0,1fr);
