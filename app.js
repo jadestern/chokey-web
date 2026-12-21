@@ -655,8 +655,25 @@ function baseSuggestions(input,previous=''){
   }
   return withComposition(input,previous,all);
 }
+// A noun attested with a particle may disappear when 에서 is added.
+// Preserve the existing locative first, and never replace a competing noun.
+const attachedLocatives=new Map();
+for(const stem of attachedNouns.split(' ')){
+  const word=stem+'에서',key=encode16(word);
+  if(key.length<=32)attachedLocatives.set(key,attachedLocatives.has(key)?null:word);
+}
+function restoreLocative(input,all){
+  const word=attachedLocatives.get(input);
+  if(!word||language?.reserved.has(input)||all.includes(word))return all;
+  const row=firstCombinations(all);
+  if(row.length<4||row.length>=7||!row[0].endsWith('에서')||
+     !row.slice(1).every(w=>w.endsWith('에저')))return all;
+  const next=[all[0],word,...all.slice(1)];
+  extendedRows.set(next,row.length+1);
+  return next;
+}
 function literalSuggestions(input,includeMore=false,previous=''){
-  const all=withLocative(input,baseSuggestions(input,previous));
+  const all=restoreLocative(input,withLocative(input,baseSuggestions(input,previous)));
   return includeMore ? all : firstCombinations(all);
 }
 function combine(input, linked) {
@@ -1278,7 +1295,7 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
@@ -1401,7 +1418,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.43 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.44 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1551,7 +1568,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.43',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.44',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
