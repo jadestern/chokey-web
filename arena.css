@@ -163,3 +163,113 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
 .pad.symbols button:nth-child(16){color:#95ecd5}
 .cands .panel-switch{font-weight:600;background:#293b47;color:#e2edf2;min-width:49px;line-height:20px;padding:7px 10px}
 .cands .panel-switch[aria-pressed=true]{background:#85ead0;color:#122f27}
+
+/* The app keeps its current height while the candidate bar changes roles. */
+.cands:has([data-panel="emoji"]){gap:4px;justify-content:space-between}
+.cands:has([data-panel="emoji"]) .panel-switch{
+  min-width:0;flex:1 1 0%;max-width:68px;padding:0;height:35px;
+  display:grid;place-items:center;border-radius:12px
+}
+.panel-switch svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cands button.paste-suggestion{
+  flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:#1d393a;color:#b9eddd;text-align:left
+}
+.paste-suggestion:before{content:'붙여넣기  ';font-weight:500;color:#85ead0}
+.cands button.paste-dismiss{height:35px;min-width:38px;padding:0;font-size:21px}
+.cands [data-panel="hangul"]{background:#24443e;color:#a4f0d8}
+/* Keep the same outer height as the other extra pads. */
+.pad.emoji-panel{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:40px 38px minmax(0,1fr);
+  gap:4px;
+  touch-action:manipulation
+}
+.pad.emoji-panel button{
+  font-size:14px;white-space:nowrap;touch-action:manipulation;box-shadow:none
+}
+.pad.emoji-panel button[hidden]{display:none}
+.pad.emoji-panel .emoji-tools{display:flex;gap:6px}
+.pad.emoji-panel input{
+  flex:1;min-width:0;width:0;padding:0 12px;border-radius:10px;
+  color:inherit;caret-color:#85ead0;background:#101519;border:1px solid #354450;
+  color-scheme:dark;font:16px system-ui;user-select:text;-webkit-user-select:text
+}
+.pad.emoji-panel input::placeholder{color:#aebfc9;font-size:14px}
+.pad.emoji-panel .emoji-tools button{color:#95ecd5;background:#233c44;padding-inline:14px}
+
+.pad.emoji-panel .emoji-tabs{
+  display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none
+}
+.pad.emoji-panel .emoji-tabs button{
+  flex:1 0 38px;touch-action:pan-x;color:#acbbc5;background:none;
+  border-radius:9px;font-size:13px
+}
+.pad.emoji-panel .emoji-tabs button[aria-pressed=true]{color:#85ead0;background:#223e3e}
+.pad.emoji-panel .emoji-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));grid-auto-rows:46px;
+  align-content:start;overflow-y:auto;overscroll-behavior-y:contain;
+  scrollbar-width:thin;scrollbar-color:#526571 transparent
+}
+.pad.emoji-panel .emoji-grid button{
+  min-width:0;overflow:hidden;font-size:26px;font-weight:400;touch-action:pan-y;background:none
+}
+.pad.emoji-panel .emoji-status{
+  grid-column:1/-1;align-self:center;text-align:center;color:#c8d9e1;font-size:14px
+}
+.pad.emoji-panel .emoji-status:empty{display:none}
+.pad.emoji-panel button:focus-visible,.pad.emoji-panel input:focus{
+  outline:2px solid #85ead0;outline-offset:-2px
+}
+.pad.emoji-panel button:active{background:#324853}
+@media(max-height:600px){
+  .pad.emoji-panel{grid-template-rows:36px 34px minmax(0,1fr);gap:2px}
+  .pad.emoji-panel .emoji-grid{grid-auto-rows:44px}
+}
+/* Keep the inherited .pad.extra height. Only the phrase list scrolls. */
+.pad.extra.phrase-panel{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:44px minmax(0,1fr) 44px;
+  gap:4px;touch-action:pan-y
+}
+.phrase-tabs,.phrase-actions{display:flex;gap:6px}
+.pad.phrase-panel button{
+  background:none;box-shadow:none;touch-action:pan-y;
+  font:600 14px/1.4 system-ui;color:#acbbc5
+}
+.phrase-tabs button,.phrase-actions button{flex:1}
+.pad.phrase-panel .phrase-tab{border-radius:0;border-bottom:2px solid #354450}
+.pad.phrase-panel .phrase-tab[aria-pressed=true]{color:#85ead0;border-color:currentColor}
+.phrase-list{
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  scrollbar-width:thin;scrollbar-color:#526571 transparent
+}
+.phrase-tip,.phrase-empty{
+  color:#acbbc5;font:13px/1.45 system-ui;word-break:keep-all;padding:6px 10px
+}
+.phrase-empty{display:grid;place-items:center;text-align:center;min-height:100%;text-wrap:balance}
+.phrase-row{display:flex;align-items:center;gap:4px;min-height:52px}
+.phrase-row+.phrase-row{border-top:1px solid #303d47}
+.pad.phrase-panel .phrase-pick{
+  flex:1;min-width:0;align-self:stretch;align-items:start;text-align:left;
+  padding:8px 10px;font-size:15px;font-weight:500;color:#edf4f5;
+  white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all
+}
+.pad.phrase-panel .phrase-copy{width:56px;height:44px;background:#233c44;color:#95ecd5}
+.pad.phrase-panel .phrase-star{width:56px;height:46px;font-size:24px}
+.pad.phrase-panel .phrase-star[aria-pressed=true]{color:#ffcd78}
+.pad.phrase-panel .phrase-actions button{font-size:13px;background:#25333e;color:#d6e2eb}
+.pad.phrase-panel button:active{background:#354851}
+.pad.phrase-panel button:focus-visible{outline:2px solid #85ead0;outline-offset:-2px}
+@media(max-height:600px){
+  .pad.extra.phrase-panel{grid-template-rows:40px minmax(0,1fr) 40px;gap:2px}
+  .phrase-row{min-height:46px}
+  .phrase-tip{font-size:12px;padding:3px 8px}
+}
+@media(max-height:500px) and (min-width:500px){
+  .pad.extra.phrase-panel{
+    grid-template-columns:minmax(0,1fr) 130px;grid-template-rows:38px minmax(0,1fr)
+  }
+  .phrase-tabs{grid-column:1/-1}
+  .phrase-actions{flex-direction:column;gap:3px}
+}

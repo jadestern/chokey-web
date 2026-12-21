@@ -60,7 +60,7 @@ function stats() {
   $('extra').textContent = del;
 
   const cur = ($('typed').querySelector('.cur')?.textContent || '').replace(/[ ·]/g, '');
-  $('rate').textContent = ms > 0 ? Math.round(cur.length * 60000 / ms) : '–';
+  $('rate').textContent = ms > 0 ? Math.round(visibleCharacters(cur) * 60000 / ms) : '–';
 }
 
 function draw() {
@@ -99,7 +99,7 @@ function draw() {
 
   const expected = goal.split(' ');
   const wrong = mode === 'big16'
-    ? (committed.some(extraUnit) || /[0-9]/.test(goal) ? !goal.startsWith(confirmedText(committed)) : committed.some(({word}, i) => word !== expected[i]))
+    ? (committed.some(extraUnit) || /[0-9]/.test(goal) || (sample && ["emoji","paste","bookmarks"].some(k=>samples.get(k)===sample)) ? !goal.startsWith(confirmedText(committed)) : committed.some(({word}, i) => word !== expected[i]))
     : cur.length > 1 && !goal.startsWith(cur.slice(0, -1));
   box.classList.toggle('bad', wrong);
   $('state').textContent = end !== null ? '완료!' : direct ? '직접 입력 중' : (start === null ? '준비' : '입력 중');
@@ -1114,7 +1114,7 @@ function numberUnit(digit) {
   return {word:digit,digit:true};
 }
 function inputSeparator(left,right) {
-  return !left||left.digit||right?.digit||left.space||right?.space||left.symbol||right?.symbol ? '' : ' ';
+  return !left||left.digit||right?.digit||left.space||right?.space||left.symbol||right?.symbol||left.inserted||right?.inserted ? '' : ' ';
 }
 function confirmedText(items) {
   let value='',left;
@@ -1137,7 +1137,7 @@ const symbols=[
   ['<','>','{','}','|','"',"'",String.fromCharCode(92),'^','※','·','°','×','÷','→']
 ];
 function extraUnit(unit){
-  return !!(unit?.digit||unit?.space||unit?.symbol);
+  return !!(unit?.digit||unit?.space||unit?.symbol||unit?.inserted);
 }
 function padReady(){
   return mode==='big16'&&!direct&&!code&&!cands.length&&!nextCands.length&&end===null;
@@ -1155,6 +1155,7 @@ function switchExtra(panel){
 function extraHeader(box){
   if(!padReady())return false;
   box.scrollLeft=0;
+  if(renderToolHeader(box)||showPasteSuggestion(box))return true;
   for(const [panel,label] of [['digits','123'],['symbols','기호']]){
     const el=document.createElement('button');
     el.type='button';el.className='panel-switch';el.textContent=label;
@@ -1162,6 +1163,7 @@ function extraHeader(box){
     bindPadClick(el,()=>{if(el.isConnected)switchExtra(el.getAttribute('aria-pressed')==='true'?'':panel)});
     box.append(el);
   }
+  if(!extraPad)showToolButtons(box);
   if(extraPad==='digits'){
     const space=document.createElement('button');
     space.type='button';space.textContent='공백';space.className='panel-switch';
@@ -1187,6 +1189,7 @@ function typeExtra(key){
   draw();
 }
 function renderExtra(pad){
+  if(openTool(pad))return;
   const numeric=extraPad==='digits',page=Number(extraPad.slice(7))||0;
   pad.className='pad extra '+(numeric?'digits':'symbols');
   const keys=numeric?[...'123456789','한글','0','⌫']:
@@ -1233,6 +1236,510 @@ function offerTimeUnit(){
   const box=$('cands');
   box.prepend(b);box.scrollLeft=0;
   sync.event(6,1,0);
+}
+// Keep each selection intact, including modifiers, variation selectors and ZWJ.
+// The first term is the spoken button label. Remaining terms are search aliases.
+function createEmojiPicker(storage){
+  const key='chokey.emoji.recent.v1',limit=30;
+  const catalog={
+    '표정':[
+      '😂 눈물웃음 웃음 웃겨 ㅋㅋ ㅎㅎ 빵터짐 눈물',
+      '🤣 폭소 웃음 웃겨 ㅋㅋ 빵터짐',
+      '😄 활짝웃는얼굴 웃음 웃다 ㅎㅎ ㅋㅋ 행복',
+      '😊 미소 웃음 웃는얼굴 ㅎㅎ 기쁨 행복',
+      '😀 웃는얼굴 웃음 기쁨', '😁 활짝웃음 ㅎㅎ 씩',
+      '😅 식은땀 머쓱 당황 웃음', '🥹 감동 눈물 울컥',
+      '🥲 눈물미소 슬픈웃음 ㅠㅠ', '😉 윙크 장난',
+      '🥰 사랑스러운얼굴 사랑 좋아', '😍 하트눈 사랑 반함',
+      '😘 뽀뽀 키스 사랑', '😋 냠냠 맛있다 음식',
+      '😎 선글라스 멋짐 굿', '🥳 파티 축하 생일',
+      '🤔 고민 생각 흠', '🤗 포옹 안아줘',
+      '😮 놀람 헉 대박', '😱 비명 충격 놀람 헐',
+      '😢 눈물 울음 슬픔 ㅠㅠ ㅜㅜ', '😭 엉엉 울음 눈물 슬퍼 슬픔 ㅠㅠ ㅜㅜ',
+      '🥺 애원 부탁 울먹', '😡 화남 분노 짜증',
+      '😴 잠 졸림 잘자', '😷 마스크 아픔 감기'
+    ],
+    '사람':[
+      '👏 박수 짝짝 축하 잘했어', '👏🏽 박수보통피부색 짝짝 축하',
+      '👍 엄지척 좋아 좋아요 최고 굿 따봉',
+      '👍🏻 엄지척밝은피부색 좋아 따봉', '👍🏼 엄지척약간밝은피부색 좋아 따봉',
+      '👍🏽 엄지척보통피부색 좋아 따봉', '👍🏾 엄지척약간어두운피부색 좋아 따봉',
+      '👍🏿 엄지척어두운피부색 좋아 따봉', '👎 엄지아래 싫어 별로',
+      '🙏 기도 감사 고마워 고맙습니다 부탁 미안', '🙌 만세 응원 신남',
+      '👋 손흔들기 안녕 인사 바이', '✌️ 브이 승리 평화',
+      '👌 오케이 좋아 동의 ㅇㅋ ok', '💪 근육 힘내 화이팅 파이팅',
+      '🤝 악수 약속', '🤞 행운 소원', '🫶 손하트 사랑',
+      '👨‍👩‍👧‍👦 가족 부모 딸 아들', '👩‍👩‍👧 가족과딸 부모',
+      '👩‍💻 여성개발자 컴퓨터 코딩', '👨‍💻 남성개발자 컴퓨터 코딩'
+    ],
+    '하트':[
+      '❤️ 빨간하트 빨강 사랑 좋아해', '🧡 주황하트 사랑',
+      '💛 노란하트 노랑 사랑', '💚 초록하트 녹색 사랑',
+      '💙 파란하트 파랑 사랑', '💜 보라하트 사랑',
+      '🖤 검은하트 검정', '🤍 흰하트 하얀하트 흰색',
+      '💕 두하트 사랑해', '💖 반짝이는하트 사랑해',
+      '💔 깨진하트 이별 실연', '❤️‍🔥 불타는하트 열정'
+    ],
+    '자연':[
+      '🐶 강아지 개 멍멍 댕댕이', '🐱 고양이 냥이 야옹',
+      '🐰 토끼 동물', '🐻 곰 동물', '🐼 판다 팬더',
+      '🌸 벚꽃 봄 꽃', '🌹 장미 꽃', '🍀 네잎클로버 행운',
+      '☀️ 해 태양 맑음 날씨', '🌙 달 밤 잘자', '⭐ 별 스타',
+      '🌈 무지개', '☔ 우산 비 날씨', '❄️ 눈 겨울 추워', '🔥 불 최고 핫'
+    ],
+    '음식':[
+      '☕ 커피 차 카페', '🍺 맥주 술', '🍻 건배 맥주 술',
+      '🎂 생일케이크 축하 케익', '🍰 케이크 디저트 케익',
+      '🍚 밥 식사 점심 저녁', '🍜 라면 국수', '🍕 피자',
+      '🍔 햄버거 버거', '🍗 치킨 닭', '🍎 사과 과일', '🍓 딸기 과일'
+    ],
+    '사물':[
+      '🎉 축하 파티 폭죽 생일 대박', '🎁 선물 생일 축하',
+      '🎈 풍선 파티', '🏆 우승 트로피 축하', '⚽ 축구 공 운동',
+      '🎵 음악 노래 음표', '📷 카메라 사진', '📱 휴대폰 핸드폰 전화',
+      '💻 노트북 컴퓨터', '💡 전구 아이디어', '⏰ 알람 시계 시간',
+      '🏠 집 귀가', '🚗 자동차 차 운전', '✈️ 비행기 여행'
+    ],
+    '기호':[
+      '✨ 반짝반짝 빛 별', '✅ 체크 확인 완료', '❌ 엑스 취소 틀림',
+      '💯 백점 최고 완벽', '❗ 느낌표 중요', '❓ 물음표 질문',
+      '🇰🇷 태극기 한국 대한민국 국기 깃발', '🇺🇸 성조기 미국 국기 깃발',
+      '🇯🇵 일장기 일본 국기 깃발', '🏳️‍🌈 무지개깃발 프라이드'
+    ]
+  };
+  const entries=new Map();
+  for(const [category,rows] of Object.entries(catalog)){
+    for(const row of rows){
+      const [glyph,name,...aliases]=row.split(' ');
+      entries.set(glyph,{category,name,keywords:[name,...aliases,category]});
+    }
+  }
+
+  function search(query='',category=''){
+    const text=query.normalize('NFC').trim().toLowerCase();
+    const terms=text.replace(/([ㅋㅎㅠㅜ])\1+/g,'$1$1').split(/\s+/);
+    const exact=[],partial=[];
+    for(const [glyph,item] of entries){
+      if(category&&category!==item.category)continue;
+      if(text===glyph||item.keywords.includes(text))exact.push(glyph);
+      else if(terms.every(term=>item.keywords.some(word=>word.includes(term))))partial.push(glyph);
+    }
+    return exact.concat(partial);
+  }
+
+  let recent=[];
+  try{
+    const saved=JSON.parse(storage?.getItem(key)??'null');
+    if(Array.isArray(saved))recent=[...new Set(saved.filter(glyph=>entries.has(glyph)))].slice(0,limit);
+  }catch{} // Missing permission or malformed data should not disable input.
+
+  function pick(glyph){
+    if(!entries.has(glyph))return null;
+    recent=[glyph,...recent.filter(value=>value!==glyph)].slice(0,limit);
+    try{ storage?.setItem(key,JSON.stringify(recent)); }catch{} // Keep session choices on quota errors.
+    return glyph;
+  }
+
+  return {categories:Object.keys(catalog),search,name:glyph=>entries.get(glyph)?.name,
+    pick,recent:()=>recent.slice()};
+}
+
+// The host commits one complete glyph and remembers it only after acceptance.
+function renderEmojiPanel(pad,picker,onPick,onBack){
+  pad.className='pad extra emoji-panel';
+  function button(text,action){
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=text;
+    bindPadClick(b,()=>{if(b.isConnected)action()});
+    return b;
+  }
+
+  const tools=document.createElement('div');
+  tools.className='emoji-tools';
+  const search=document.createElement('input');
+  search.type='search';
+  search.setAttribute('aria-label','이모지 검색');
+  search.placeholder='이모지 검색';
+  search.autocomplete='off';
+  search.autocapitalize='off';
+  search.setAttribute('autocorrect','off');
+  search.spellcheck=false;
+  search.enterKeyHint='done';
+  search.oninput=update;
+  search.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229)search.blur();
+  };
+
+  const recent='최근';
+  let category=picker.recent().length?recent:picker.categories[0];
+  tools.append(search,button('닫기',onBack));
+
+  const tabs=document.createElement('div');
+  tabs.className='emoji-tabs';
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','이모지 분류');
+  for(const label of [recent,...picker.categories]){
+    const tab=button(label,()=>{
+      category=label;
+      search.value='';
+      update();
+    });
+    tabs.append(tab);
+  }
+
+  const grid=document.createElement('div');
+  grid.className='emoji-grid';
+  const status=document.createElement('div');
+  status.setAttribute('role','status');
+  status.className='emoji-status';
+  function update(){
+    const query=search.value.trim();
+    const showRecent=!query&&category===recent;
+    const glyphs=query?picker.search(query):showRecent?picker.recent():picker.search('',category);
+    for(const tab of tabs.children){
+      tab.setAttribute('aria-pressed',String(!query&&category===tab.textContent));
+    }
+    status.textContent=glyphs.length?'':showRecent?'최근 사용한 이모지가 없어요':'검색 결과가 없어요';
+    grid.replaceChildren(status);
+    for(const glyph of glyphs){
+      const key=button(glyph,()=>onPick(glyph));
+      key.setAttribute('aria-label',picker.name(glyph));
+      grid.append(key);
+    }
+    grid.scrollTop=0;
+  }
+  pad.append(tools,tabs,grid);
+  update();
+}
+
+// Web examples only. Keep one instance across keypad/panel changes.
+// Supply only the user's confirmed example text, never the app's surrounding text.
+function createPhraseHistory(){
+  const recent=[],bookmarks=[];
+  let nextId=1,line='',blocked=false;
+  const copy=items=>items.map(({id,text})=>({id,text}));
+  const find=(items,id)=>items.find(item=>item.id===id);
+  const saved=text=>bookmarks.find(item=>item.text===text);
+
+  function enter(){
+    line='';
+    blocked=false;
+  }
+  function close(){
+    recent.length=0;
+    enter();
+  }
+
+  // Typed text replaces the current line. Paste supplies just the inserted text.
+  // A newline ends that line even when the next line is empty.
+  function record(event){
+    if(event?.confirmed!==true||!['typed','paste'].includes(event.source)||
+       typeof event.text!=='string')return false;
+    if(event.sensitive!==false){
+      // A later snapshot could still contain this input. Suppress that whole line.
+      if(line.trim())recent.pop();
+      line='';
+      blocked=!/[\r\n]$/.test(event.text);
+      return false;
+    }
+    const parts=event.text.split(/\r\n?|\n/);
+    for(const [i,part] of parts.entries()){
+      if(i)enter();
+      if(blocked)continue;
+      const text=event.source==='paste'?line+part:part;
+      if(text===line)continue;
+      if(line.trim())recent.pop();
+      line=text;
+      if(line.trim())recent.push({id:nextId++,text:line});
+    }
+    return !blocked;
+  }
+
+  function star(id){
+    const item=find(recent,id);
+    if(!item)return null;
+    const existing=saved(item.text);
+    if(existing)return existing.id;
+    const bookmark={id:nextId++,text:item.text};
+    bookmarks.push(bookmark);
+    return bookmark.id;
+  }
+  // Check both identity and the text shown when editing or confirming removal.
+  function edit(id,text,expectedText,{sensitive}={}){
+    const item=find(bookmarks,id);
+    if(!item||item.text!==expectedText||sensitive!==false||
+       typeof text!=='string'||!text.trim()||/[\r\n]/.test(text))return false;
+    if(text!==item.text&&saved(text))return false;
+    item.text=text;
+    return true;
+  }
+  function remove(id,expectedText){
+    const index=bookmarks.findIndex(item=>item.id===id&&item.text===expectedText);
+    if(index<0)return false;
+    bookmarks.splice(index,1);
+    return true;
+  }
+  function move(id,index){
+    const from=bookmarks.findIndex(item=>item.id===id);
+    if(from<0||!Number.isInteger(index)||index<0||index>=bookmarks.length)return false;
+    bookmarks.splice(index,0,bookmarks.splice(from,1)[0]);
+    return true;
+  }
+  return {
+    record,enter,close,star,edit,remove,move,
+    recent:()=>copy(recent).reverse(),
+    bookmarks:()=>copy(bookmarks),
+    reuse:id=>(find(recent,id)||find(bookmarks,id))?.text??null
+  };
+}
+
+// Web demonstration only. The parent owns insertion, copy events and close.
+// Switching tabs never starts a new input session.
+function renderPhrasePanel(pad,historyModel,tab,onPick,onCopy,onBack,onClose){
+  pad.className='pad extra phrase-panel';
+  const examples=['서울역 1번 출구에서 만나요','한국어로','도착하면 연락해 주세요. 제가 입구로 마중 나갈게요.'];
+  function block(className,text=''){
+    const el=document.createElement('div');
+    el.className=className;
+    el.textContent=text;
+    return el;
+  }
+  function button(className,text,action,label){
+    const el=document.createElement('button');
+    el.type='button';
+    el.className=className;
+    el.textContent=text;
+    if(label)el.setAttribute('aria-label',label);
+    bindPadClick(el,()=>{if(el.isConnected)action()});
+    return el;
+  }
+
+  const tabs=block('phrase-tabs'),list=block('phrase-list'),actions=block('phrase-actions');
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','문구 예시');
+  for(const [key,title] of [['clipboard','예시 복사'],['recent','최근 사용'],['bookmarks','북마크']]){
+    const item=button('phrase-tab',title,()=>show(key));
+    item.dataset.tab=key;
+    tabs.append(item);
+  }
+  tabs.onkeydown=list.onkeydown=actions.onkeydown=e=>{
+    if(e.key==='Escape'&&!e.repeat)onBack();
+  };
+  actions.append(
+    button('phrase-typed','두 줄 입력 체험',()=>{
+      // Keep the sample separate from any previously pasted line.
+      historyModel.enter();
+      historyModel.record({source:'typed',text:'한국어로\n표로 정리해 줘',confirmed:true,sensitive:false});
+      historyModel.enter();
+      show('recent');
+    }),
+    button('phrase-close','키보드 닫기 체험',onClose)
+  );
+  pad.append(tabs,list,actions);
+
+  function show(key){
+    for(const item of tabs.children)item.setAttribute('aria-pressed',String(item.dataset.tab===key));
+    list.replaceChildren();
+    list.scrollTop=0;
+    if(key==='clipboard'){
+      list.append(block('phrase-tip','문구는 바로 붙여넣기, 복사는 예시로만 동작해요.'));
+      for(const text of examples){
+        const row=block('phrase-row');
+        row.append(
+          button('phrase-pick',text,()=>onPick(text),text+' 붙여넣기'),
+          button('phrase-copy','복사',()=>onCopy(text),text+' 예시 복사')
+        );
+        list.append(row);
+      }
+      return;
+    }
+    const recent=key==='recent';
+    const saved=new Map(historyModel.bookmarks().map(item=>[item.text,item]));
+    const items=recent?historyModel.recent():Array.from(saved.values());
+    if(!items.length){
+      list.append(block('phrase-empty',recent
+        ?'두 줄 입력을 체험하거나 예시 문구를 붙여 넣어 보세요.'
+        :'최근 사용에서 ☆을 누르면 한 줄 전체가 여기에 남아요.'));
+      return;
+    }
+    list.append(block('phrase-tip',recent
+      ?'키보드를 닫으면 별표로 저장한 문구만 남아요.'
+      :'문구는 붙여넣기, ★은 북마크 해제예요.'));
+    for(const [index,{id,text}] of items.entries()){
+      const row=block('phrase-row'),bookmark=saved.get(text);
+      const pick=button('phrase-pick',text,()=>{
+        if(historyModel.reuse(id)===text)onPick(text);
+      },text+' 붙여넣기');
+      const star=button('phrase-star',bookmark?'★':'☆',()=>{
+        if(historyModel.reuse(id)!==text)return;
+        if(bookmark)historyModel.remove(bookmark.id,text);
+        else historyModel.star(id);
+        const top=list.scrollTop,focused=document.activeElement===star;
+        show(key);
+        list.scrollTop=top;
+        if(focused){
+          const stars=list.querySelectorAll('.phrase-star');
+          (stars[index]||stars[stars.length-1]||actions.firstChild).focus();
+        }
+      },text+(bookmark?' 북마크 해제':' 북마크 저장'));
+      star.setAttribute('aria-pressed',String(!!bookmark));
+      row.append(pick,star);
+      list.append(row);
+    }
+  }
+  show(tab);
+}
+
+// Feed example events only. Assign each copy an increasing integer, even
+// when the text is identical. Keep this instance across keyboard sessions.
+function createPasteSuggestion(){
+  const graphemes=typeof Intl.Segmenter==='function'
+    ?new Intl.Segmenter('ko',{granularity:'grapheme'}):null;
+  let latest=-1,original=null;
+
+  function close(){
+    original=null;
+  }
+  function copy(id,text,{sensitive=false}={}){
+    if(!Number.isSafeInteger(id)||id<=latest)return;
+    latest=id;
+    // A new non-text or sensitive event also invalidates the previous offer.
+    original=!sensitive&&typeof text==='string'&&/[^\s\u0085]/u.test(text)?text:null;
+  }
+  function available(id,{predicting=false,sensitive=false}={}){
+    return id===latest&&original!==null&&!predicting&&!sensitive;
+  }
+  function preview(limit){
+    const line=original.replace(/[\s\u0085]+/gu,' ').trim();
+    if(!graphemes)return line.length<=limit?line:'…';
+    let count=0,cut=0;
+    for(const {index} of graphemes.segment(line)){
+      if(++count===limit)cut=index;
+      if(count>limit)return line.slice(0,cut)+'…';
+    }
+    return line;
+  }
+  function view(context={}){
+    if(!available(latest,context))return null;
+    const {limit=24}=context;
+    if(!Number.isSafeInteger(limit)||limit<1)return null;
+    return {id:latest,preview:preview(limit)};
+  }
+  // Recheck the current input context and the rendered id on every tap.
+  function paste(id,context){
+    if(!available(id,context))return null;
+    const text=original;
+    close();
+    return text;
+  }
+  function dismiss(id,context){
+    if(!available(id,context))return false;
+    close();
+    return true;
+  }
+  return {copy,view,paste,dismiss,close};
+}
+
+// The web lab supplies fixed examples. Do not read the system clipboard,
+// surrounding text, or search field to populate phrase history.
+const pasteExample='서울역 1번 출구에서 만나요';
+const phraseHistory=createPhraseHistory(),pasteSuggestion=createPasteSuggestion();
+let copySequence=0;
+const toolNames={emoji:'이모지',clipboard:'클립보드',bookmarks:'북마크'};
+const icons={
+  emoji:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 6 8 0 M9 9h.1 M15 9h.1',
+  clipboard:'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3 M9 3h6v4H9z M8 12h8 M8 16h6',
+  bookmarks:'M12 2l3.1 6.5 7.1 1-5.1 5 1.2 7.1-6.3-3.4-6.3 3.4 1.2-7.1-5.1-5 7.1-1z'
+};
+function toolButton(label,action,css='panel-switch'){
+  const b=document.createElement('button');
+  b.type='button';b.className=css;b.textContent=label;
+  bindPadClick(b,()=>{if(b.isConnected&&padReady())action()});
+  return b;
+}
+function showToolButtons(box){
+  for(const [key,label] of Object.entries(toolNames)){
+    const b=toolButton('',()=>switchExtra(key));
+    b.dataset.panel=key;
+    b.title=label;b.setAttribute('aria-label',label);
+    const ns=$('tool-svg').namespaceURI;
+    const icon=document.createElementNS(ns,'svg'),shape=document.createElementNS(ns,'path');
+    icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+    shape.setAttribute('d',icons[key]);icon.append(shape);b.append(icon);box.append(b);
+  }
+}
+function renderToolHeader(box){
+  if(!Object.hasOwn(toolNames,extraPad))return false;
+  const back=toolButton('한글',()=>switchExtra(''));
+  back.dataset.panel='hangul';
+  const label=document.createElement('span');
+  label.textContent=extraPad==='emoji'?'이모지':toolNames[extraPad]+' · 예시 전용';
+  box.append(back,label);
+  return true;
+}
+function showPasteSuggestion(box){
+  if(extraPad)return false;
+  const shown=pasteSuggestion.view();
+  if(!shown)return false;
+  const pick=toolButton(shown.preview,()=>{
+    const text=pasteSuggestion.paste(shown.id);
+    if(text)insertToolText(text,false);
+  },'panel-switch paste-suggestion');
+  pick.setAttribute('aria-label','붙여넣기 '+shown.preview);
+  const close=toolButton('×',()=>{
+    if(pasteSuggestion.dismiss(shown.id))draw();
+  },'panel-switch paste-dismiss');
+  close.setAttribute('aria-label','이번 붙여넣기 제안 숨기기');
+  box.append(pick,close);
+  return true;
+}
+function insertToolText(value,isEmoji){
+  if(!padReady()||!value)return;
+  if(isEmoji){
+    if(!emojiPicker.pick(value))return;
+  }else{
+    // No text from the host or a free-form editor is passed to this model.
+    phraseHistory.record({source:'paste',text:value,confirmed:true,sensitive:false});
+  }
+  const now=performance.now();
+  start??=now;press++;
+  committed.push({word:value,inserted:true});
+  extraPad='';
+  renderPad();checkDone(now);draw();
+}
+function closeToolSession(){
+  phraseHistory.close();pasteSuggestion.close();
+  if(Object.hasOwn(toolNames,extraPad)){
+    extraPad='';renderPad();
+  }
+  if(mode==='big16'&&!direct&&!code&&end===null)draw();
+}
+function openTool(pad){
+  if(!Object.hasOwn(toolNames,extraPad))return false;
+  const active=extraPad;
+  const back=()=>{if(extraPad===active)switchExtra('')};
+  if(active==='emoji'){
+    renderEmojiPanel(pad,emojiPicker,glyph=>{
+      if(extraPad===active)insertToolText(glyph,true);
+    },back);
+  }else{
+    renderPhrasePanel(pad,phraseHistory,active,text=>{
+      if(extraPad===active)insertToolText(text,false);
+    },text=>{
+      if(extraPad!==active)return;
+      pasteSuggestion.copy(++copySequence,text);
+      back();
+    },back,closeToolSession);
+  }
+  return true;
+}
+let graphemeSegmenter;
+function visibleCharacters(value){
+  if(!/[\uD800-\uDFFF\uFE0F\u200D]/.test(value))return value.length;
+  if(!Intl.Segmenter)return Array.from(value).length;
+  graphemeSegmenter??=new Intl.Segmenter('ko',{granularity:'grapheme'});
+  return Array.from(graphemeSegmenter.segment(value)).length;
 }
 const $ = id => document.getElementById(id);
 const names = {big16:'16키',samsung:'단모음'};
@@ -1428,13 +1935,17 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!'],['emoji','좋아👍🏽'],['paste',pasteExample],['bookmarks','한국어로']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
 // must still stay separate from the six scored practice sentences.
 const sample=location.search&&(!initialDest||isChokeyIssue(initialDest))
   ? samples.get(new URLSearchParams(location.search).get('try')) : undefined;
+let emojiStore;
+if(!sample){try{emojiStore=window.localStorage}catch{}}
+const emojiPicker=createEmojiPicker(emojiStore);
+addEventListener('pagehide',closeToolSession);
 const storageKey = 'chokey.web01';
 let scores = {}, batch = [], idx = 0, familiar = [];
 try {
@@ -1495,6 +2006,11 @@ function checkDone(now) {
 function reset(reason='reset') {
   sync.finish(reason);
   extraPad='';
+  if(reason!=='mode'){
+    phraseHistory.enter();
+    pasteSuggestion.close();
+    if(sample===pasteExample)pasteSuggestion.copy(++copySequence,pasteExample);
+  }
   start = end = direct = null;
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
@@ -1552,7 +2068,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.45 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.46 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1702,7 +2218,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.45',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.46',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
