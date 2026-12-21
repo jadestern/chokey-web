@@ -4,11 +4,11 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://chokey-practice-wa353.bunny.run; base-uri 'none'; form-action 'none'">
 <title>초키 · 신규 자판 실험실</title>
-<link rel="stylesheet" href="arena.css?v=2.48">
+<link rel="stylesheet" href="arena.css?v=2.49">
 <main>
   <section>
     <header>
-      <span>초키 <small>WEB 02.48</small></span>
+      <span>초키 <small>WEB 02.49</small></span>
       <button id="record">기록</button><button id="feedback">피드백</button><button id="reset">다시</button>
     </header>
     <nav aria-label="같은 문장으로 비교할 자판">
@@ -54,9 +54,10 @@
   <pre id="localCount"></pre>
   <p>제시 문장 연습 중 터치 위치와 시각, 키 동작, 후보와 수정 과정, 완료·중단 기록을 Bunny로 자동 전송해요. 키 동작으로 연습 입력을 재구성할 수 있어요.</p>
   <small>메모, 클립보드와 다른 앱 입력은 수집하지 않아요. 자동 전송을 끄면 새 기록은 보내지 않아요. 이전 전송분은 남습니다.</small>
+  <p>직접 누른 한글 후보는 같은 키를 입력할 때 먼저 보이도록 이 브라우저에만 기억해요. 확정 직후 ⌫를 누르면 선택 기록도 되돌아갑니다.</p>
   <button hidden id="linkDevice">자동 전송 켜기</button>
   <button hidden id="retry">지금 동기화</button>
   <button hidden id="unlink">자동 전송 끄기</button>
 </dialog>
-<script src="app.js?v=2.48"></script>
+<script src="app.js?v=2.49"></script>
 </html>

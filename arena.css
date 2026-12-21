@@ -181,6 +181,12 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
 .paste-suggestion:before{content:'붙여넣기  ';font-weight:500;color:#85ead0}
 .cands button.paste-dismiss{height:35px;min-width:38px;padding:0;font-size:21px}
 .cands [data-panel="hangul"]{background:#24443e;color:#a4f0d8}
+.cands:has(.more-reading){touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none}
+.cands:has(.more-reading) button{touch-action:pan-x}
+.cands button.more-reading{
+  background:#1c3334;color:#b6e8e0;box-shadow:inset 0 0 0 1px #477878;
+  min-width:36px;padding-inline:6px;touch-action:pan-x
+}
 /* Keep the same outer height as the other extra pads. */
 .pad.emoji-panel{
   grid-template-columns:minmax(0,1fr);
