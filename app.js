@@ -1194,7 +1194,33 @@ function editPendingKey(k){
   predict();
   return true;
 }
+// Wrapping changes on rotation, even if no new key has been pressed.
+// Follow the tail only if the user wasn't reading an earlier row.
+function watchPendingViewport(box) {
+  let follow = true, width = box.clientWidth, height = box.clientHeight;
+  box.addEventListener('scroll', () => {
+    // Ignore browser scroll adjustments during reflow.
+    if (width === box.clientWidth && height === box.clientHeight)
+      follow = box.scrollHeight - box.scrollTop - height <= 1;
+  }, {passive:true});
+  new ResizeObserver(() => {
+    width = box.clientWidth;
+    height = box.clientHeight;
+    if (!box.querySelector('.pending-keys')) return;
+    if (pendingEdit?.key.isConnected) {
+      const key = pendingEdit.key.getBoundingClientRect();
+      const rect = box.getBoundingClientRect();
+      if (key.top < rect.top) box.scrollTop += key.top - rect.top - 2;
+      else if (key.bottom > rect.bottom) box.scrollTop += key.bottom - rect.bottom + 1;
+    } else if (follow) box.scrollTop = box.scrollHeight;
+  }).observe(box);
+  return () => { follow = true; };
+}
+const followPendingTail = typeof ResizeObserver === 'function'
+  ? watchPendingViewport($('typed')) : () => {};
+
 function showPendingKeys(box, curSpan) {
+  followPendingTail();
   clearPendingSelection();
   if(mode!=='big16' || direct || !code || cands.length || end!==null)return;
   // These are key labels, not inferred letters. Do not feed them back into
@@ -1375,7 +1401,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.42 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.43 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1525,7 +1551,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.42',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.43',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
