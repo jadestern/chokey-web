@@ -127,3 +127,24 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
 }
 .pending-keys>span:focus-visible{outline:2px solid #ffc182;outline-offset:-2px}
 #typed:has(.pending-keys){max-height:max(9dvh,77px)}
+
+/* In a short landscape viewport keep the practice controls on one row.
+   The app editor can use the saved space without shrinking the IME keys. */
+@media (orientation:landscape) and (min-width:540px) and (max-height:480px){
+  main section{
+    display:grid;grid-template-columns:minmax(0,1fr) 183px;grid-auto-rows:max-content;
+    align-content:start;column-gap:8px;padding:2px 8px 4px
+  }
+  section nav{margin:0;padding:0;align-self:center}
+  section article,section #stats,section #hist{grid-column:1/-1;min-width:0}
+  section article{padding:3px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+  section article .row{grid-column:2;grid-row:1;gap:10px}
+  section h2#target{grid-column:1;grid-row:1;font-size:18px;line-height:23px;margin:0}
+  section #typed,section #typed:has(.pending-keys){
+    grid-column:1/-1;font-size:17px;max-height:clamp(39px,67.5dvh - 160px,77px);min-height:39px;
+    margin:2px 0 0;padding-top:2px
+  }
+  section #stats{margin-top:5px}
+  section #stats b{font-size:14px}
+  section #stats div{display:flex;align-items:center;gap:4px}
+}
