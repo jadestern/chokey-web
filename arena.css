@@ -170,6 +170,9 @@ textarea{display:block;width:100%;resize:vertical;border:1px solid #526571;borde
   min-width:0;flex:1 1 0%;max-width:68px;padding:0;height:35px;
   display:grid;place-items:center;border-radius:12px
 }
+.cands:has([data-panel="emoji"]) .emoji-suggestion{
+  background:#1c4841;box-shadow:inset 0 0 0 1px #509888;font-size:20px
+}
 .panel-switch svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .cands button.paste-suggestion{
   flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;

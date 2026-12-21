@@ -99,7 +99,7 @@ function draw() {
 
   const expected = goal.split(' ');
   const wrong = mode === 'big16'
-    ? (committed.some(extraUnit) || /[0-9]/.test(goal) || (sample && ["emoji","paste","bookmarks"].some(k=>samples.get(k)===sample)) ? !goal.startsWith(confirmedText(committed)) : committed.some(({word}, i) => word !== expected[i]))
+    ? (committed.some(extraUnit) || /[0-9]/.test(goal) || (sample && ["emoji","paste","bookmarks","suggest"].some(k=>samples.get(k)===sample)) ? !goal.startsWith(confirmedText(committed)) : committed.some(({word}, i) => word !== expected[i]))
     : cur.length > 1 && !goal.startsWith(cur.slice(0, -1));
   box.classList.toggle('bad', wrong);
   $('state').textContent = end !== null ? '완료!' : direct ? '직접 입력 중' : (start === null ? '준비' : '입력 중');
@@ -1291,7 +1291,7 @@ function createEmojiPicker(storage){
       '☕ 커피 차 카페', '🍺 맥주 술', '🍻 건배 맥주 술',
       '🎂 생일케이크 축하 케익', '🍰 케이크 디저트 케익',
       '🍚 밥 식사 점심 저녁', '🍜 라면 국수', '🍕 피자',
-      '🍔 햄버거 버거', '🍗 치킨 닭', '🍎 사과 과일', '🍓 딸기 과일'
+      '🍔 햄버거 버거', '🍗 치킨 닭', '🍎 사과 과일', '🍓 딸기 과일', '🥒 오이 채소'
     ],
     '사물':[
       '🎉 축하 파티 폭죽 생일 대박', '🎁 선물 생일 축하',
@@ -1313,6 +1313,15 @@ function createEmojiPicker(storage){
       const [glyph,name,...aliases]=row.split(' ');
       entries.set(glyph,{category,name,keywords:[name,...aliases,category]});
     }
+  }
+
+  // Only primary labels in the curated set can trigger a suggestion.
+  // Search aliases, substring matches and recency never affect this lookup.
+  const suggestible=new Set(['오이','딸기','사과','피자','라면','커피','맥주','치킨','햄버거',
+    '강아지','고양이','토끼','장미','벚꽃','무지개','우산','노트북','비행기','선물','박수']);
+  const byWord=new Map();
+  for(const [glyph,{name}] of entries){
+    if(suggestible.has(name))byWord.set(name,glyph);
   }
 
   function search(query='',category=''){
@@ -1341,7 +1350,7 @@ function createEmojiPicker(storage){
   }
 
   return {categories:Object.keys(catalog),search,name:glyph=>entries.get(glyph)?.name,
-    pick,recent:()=>recent.slice()};
+    pick,suggest:word=>byWord.get(word),recent:()=>recent.slice()};
 }
 
 // The host commits one complete glyph and remembers it only after acceptance.
@@ -1659,6 +1668,16 @@ function toolButton(label,action,css='panel-switch'){
   return b;
 }
 function showToolButtons(box){
+  // extraHeader calls us only for idle Hangul, after paste and prediction UI.
+  const unit=committed.at(-1);
+  const glyph=unit&&!extraUnit(unit)&&emojiPicker.suggest(unit.word);
+  if(glyph){
+    const suggestion=toolButton(glyph,()=>{
+      if(!extraPad&&committed.at(-1)===unit)insertToolText(glyph,true);
+    },'panel-switch emoji-suggestion');
+    suggestion.setAttribute('aria-label',unit.word+' 이모지 넣기');
+    box.append(suggestion);
+  }
   for(const [key,label] of Object.entries(toolNames)){
     const b=toolButton('',()=>switchExtra(key));
     b.dataset.panel=key;
@@ -1935,7 +1954,7 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!'],['emoji','좋아👍🏽'],['paste',pasteExample],['bookmarks','한국어로']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!'],['emoji','좋아👍🏽'],['suggest','오이🥒'],['paste',pasteExample],['bookmarks','한국어로']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
@@ -2068,7 +2087,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.46 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.47 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -2218,7 +2237,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.46',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.47',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
