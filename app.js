@@ -45,9 +45,9 @@ function rememberMatch() {
 
 function currentText() {
   if (mode === 'big16') {
-    const words = committed.map(item => item.word);
+
     const preview = direct ? directText() : cands[0] || (code ? '·'.repeat(code.length) : '');
-    return [...words, ...(preview ? [preview] : [])].join(' ');
+    return textWithPreview(committed,preview);
   }
   return text;
 }
@@ -72,8 +72,8 @@ function draw() {
   const curSpan = document.createElement('span');
   curSpan.className = 'cur';
   if (mode === 'big16' && !direct && code && cands[0] && end === null) {
-    const head = committed.map(x => x.word).join(' ');
-    const prefix = head ? head + ' ' : '';
+    const head = confirmedText(committed);
+    const prefix = head + inputSeparator(committed.at(-1));
     const w = cands[0];
     let used = 0, typedChars = 0;
     for (const ch of w) {
@@ -90,7 +90,7 @@ function draw() {
       box.append(g);
     }
   } else {
-    const trailingSpace = mode === 'big16' && committed.length && !code && !direct && end === null ? ' ' : '';
+    const trailingSpace = mode === 'big16' && committed.length && !extraUnit(committed.at(-1)) && !code && !direct && end === null ? ' ' : '';
     curSpan.textContent = cur + trailingSpace;
     box.append(curSpan);
   }
@@ -99,17 +99,17 @@ function draw() {
 
   const expected = goal.split(' ');
   const wrong = mode === 'big16'
-    ? committed.some(({word}, i) => word !== expected[i])
+    ? (committed.some(extraUnit) || /[0-9]/.test(goal) ? !goal.startsWith(confirmedText(committed)) : committed.some(({word}, i) => word !== expected[i]))
     : cur.length > 1 && !goal.startsWith(cur.slice(0, -1));
   box.classList.toggle('bad', wrong);
   $('state').textContent = end !== null ? '완료!' : direct ? '직접 입력 중' : (start === null ? '준비' : '입력 중');
-  historyLine(); renderCands(); offerShortWord(); stats();
+  historyLine(); renderCands(); offerShortWord(); offerTimeUnit(); stats();
 }
 
 function renderCands() { if (mode==="big16" && !direct && code && cands.length) exposure();
   const box = $('cands');
   box.replaceChildren();
-  if (showCombinations(box)) return;
+  if (extraHeader(box) || showCombinations(box)) return;
   if (direct) { box.textContent = '단모음으로 입력 → 확정하면 16키로 복귀'; return; }
   if (mode !== 'big16') {
     const s = document.createElement('span');
@@ -167,6 +167,10 @@ function pressBig12(k, e) {
   if (start === null && k === '⌫') return;
   hit(k, e, now, committed.length);
   if (editPendingKey(k)) return;
+  if (k === ' ' && !code && extraUnit(committed.at(-1))) {
+    committed.push({word:' ',space:true});
+    checkDone(now);return draw();
+  }
 
   if (k === '⌫') {
     del++;
@@ -179,6 +183,7 @@ function pressBig12(k, e) {
     } else if (committed.length) {
 
       const prev = committed.pop();
+      if (extraUnit(prev)) return draw();
       if (prev.code) {
         code = prev.code;
         if (prev.combination) {
@@ -373,6 +378,7 @@ function renderPad() {
   const pad = $('pad');
   pad.replaceChildren();
   pad.className = 'pad ' + mode;
+  if (extraPad) return renderExtra(pad);
   if (direct || mode === 'samsung') { renderSamsung(pad); return; }
 
   for (const item of BIG16) {
@@ -1101,6 +1107,133 @@ const contextPools = [
     '저녁은 내가 살게', '지금 어디까지 왔어'
   ]
 ];
+// Preserve the boundaries of confirmed Korean predictions, including their
+// alternatives for undo. Digits are text: 007 must not be parsed as 7.
+function numberUnit(digit) {
+  if(typeof digit!=='string'||!/^\d$/.test(digit))throw new TypeError('Expected one digit');
+  return {word:digit,digit:true};
+}
+function inputSeparator(left,right) {
+  return !left||left.digit||right?.digit||left.space||right?.space||left.symbol||right?.symbol ? '' : ' ';
+}
+function confirmedText(items) {
+  let value='',left;
+  for(const unit of items){
+    value+=inputSeparator(left,unit)+unit.word;
+    left=unit;
+  }
+  return value;
+}
+function textWithPreview(items,preview) {
+  const text=confirmedText(items);
+  return preview ? text+inputSeparator(items.at(-1))+preview : text;
+}
+// A panel never owns an unfinished Korean word. Its keys are available only
+// between confirmed units. Reuse the same header space as predictions.
+let extraPad='';
+const symbols=[
+  ['.',',','?','!','…',':',';','~','♡','ㆍ','-','+','%','/','₩'],
+  ['@','#','_','/','=','(',')','[',']','&','*','$','€','¥','£'],
+  ['<','>','{','}','|','"',"'",String.fromCharCode(92),'^','※','·','°','×','÷','→']
+];
+function extraUnit(unit){
+  return !!(unit?.digit||unit?.space||unit?.symbol);
+}
+function padReady(){
+  return mode==='big16'&&!direct&&!code&&!cands.length&&!nextCands.length&&end===null;
+}
+function switchExtra(panel){
+  if(!padReady())return;
+  sync.event(1,0,0); // Start practice timing without recording digit or symbol positions.
+  const now=performance.now();
+  start??=now;
+  press++;
+  extraPad=panel;
+  renderPad();
+  draw();
+}
+function extraHeader(box){
+  if(!padReady())return false;
+  box.scrollLeft=0;
+  for(const [panel,label] of [['digits','123'],['symbols','기호']]){
+    const el=document.createElement('button');
+    el.type='button';el.className='panel-switch';el.textContent=label;
+    el.setAttribute('aria-pressed',String(panel==='digits'?extraPad===panel:extraPad.startsWith(panel)));
+    bindPadClick(el,()=>{if(el.isConnected)switchExtra(el.getAttribute('aria-pressed')==='true'?'':panel)});
+    box.append(el);
+  }
+  if(extraPad==='digits'){
+    const space=document.createElement('button');
+    space.type='button';space.textContent='공백';space.className='panel-switch';
+    bindPadClick(space,()=>{if(space.isConnected)typeExtra(' ')});
+    box.append(space);
+  }
+  return true;
+}
+function typeExtra(key){
+  if(!extraPad||!padReady())return;
+  const erase=key==='⌫';
+  if(erase&&!extraUnit(committed.at(-1))){stopDeleteRepeat();return}
+  const now=performance.now();
+  start??=now;
+  press++;
+  if(erase){
+    del++;committed.pop();
+    if(!extraUnit(committed.at(-1)))stopDeleteRepeat();
+  }else if(key===' ')committed.push({word:key,space:true});
+  else if(extraPad==='digits')committed.push(numberUnit(key));
+  else committed.push({word:key,symbol:true});
+  checkDone(now);
+  draw();
+}
+function renderExtra(pad){
+  const numeric=extraPad==='digits',page=Number(extraPad.slice(7))||0;
+  pad.className='pad extra '+(numeric?'digits':'symbols');
+  const keys=numeric?[...'123456789','한글','0','⌫']:
+    [...symbols[page],'한글','123',(page+1)+'/3','공백','⌫'];
+  for(const [i,k] of keys.entries()){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=k;
+    if(numeric?k==='한글'||k==='⌫':i>=15)b.className='fn';
+    if(k==='⌫'){
+      attachRepeat(b,()=>typeExtra(k));
+      b.onclick=e=>{if(e.detail===0&&b.isConnected)typeExtra(k)};
+    }else if(k==='한글'||k==='123'||(!numeric&&i===17)){
+      if(i===17)b.setAttribute('aria-label','다음 기호 '+k);
+      bindPadClick(b,()=>{
+        if(!b.isConnected)return;
+        switchExtra(k==='한글'?'':k==='123'?'digits':'symbols'+((page+1)%symbols.length));
+      });
+    }else{
+      const press=()=>{if(b.isConnected)typeExtra(k==='공백'?' ':k)};
+      b.onpointerdown=e=>{if(e.button===0){e.preventDefault();b.classList.add('down');press()}};
+      b.onpointerup=b.onpointercancel=b.onpointerleave=()=>b.classList.remove('down');
+      b.onclick=e=>{if(e.detail===0)press()};
+    }
+    pad.append(b);
+  }
+}
+
+// A numeric time can end at 시 even when the first prediction is 시에.
+// Show the exact unit without using the target or changing space acceptance.
+function offerTimeUnit(){
+  if(mode!=='big16'||direct||end!==null||!code||!committed.at(-1)?.digit||!cands.length)return;
+  const unit=['시','분'].find(s=>encode16(s)===code);
+  if(!unit||cands.includes(unit))return;
+  const b=document.createElement('button'),input=code;
+  b.type='button';b.className='combination';b.textContent=unit;
+  b.setAttribute('aria-label','조합 선택 '+unit);
+  bindPadClick(b,()=>{
+    if(!b.isConnected||input!==code||end!==null||direct)return;
+    const now=performance.now();
+    hit('후보',null,now);
+    sync.event(7,1,0);
+    commitBig12(unit,[unit,...cands],now);
+  });
+  const box=$('cands');
+  box.prepend(b);box.scrollLeft=0;
+  sync.event(6,1,0);
+}
 const $ = id => document.getElementById(id);
 const names = {big16:'16키',samsung:'단모음'};
 const modes = Object.keys(names);
@@ -1242,7 +1375,7 @@ function showPendingKeys(box, curSpan) {
   if(mode!=='big16' || direct || !code || cands.length || end!==null)return;
   // These are key labels, not inferred letters. Do not feed them back into
   // currentText(), the speed counter, saving, or the prediction engine.
-  curSpan.textContent=committed.map(item=>item.word).join(' ');
+  curSpan.textContent=confirmedText(committed);
   const trail=document.createElement('span');
   trail.className='pending-keys';
   trail.setAttribute('role','group');
@@ -1295,7 +1428,7 @@ function acceptWord(word, choices, source, e, now = performance.now()) {
 }
 // Explicit review links select only public, fixed examples. The fragment
 // never provides free text, a new prediction, or a practice record.
-const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서']]);
+const samples=new Map([['pairs','메모를'],['place','도서관에서'],['order','첫 번째'],['width','알아봤는데'],['single','좀'],['street','길거리에서'],['digits','오후3시'],['symbols','10:30!']]);
 const isChokeyIssue=dest=>/^jadestern\/JAD-[0-9]+$/.test(dest);
 const initialDest=location.hash.slice(1);
 // A shared URL may lose its fragment. A known example without an issue
@@ -1361,6 +1494,7 @@ function checkDone(now) {
 }
 function reset(reason='reset') {
   sync.finish(reason);
+  extraPad='';
   start = end = direct = null;
   press = del = baseWords = 0;
   raw = []; text = ''; committed = []; code = ''; cands = []; nextCands = [];
@@ -1418,7 +1552,7 @@ document.addEventListener('visibilitychange',updatePause);
 addEventListener('pagehide',()=>{parked=true;updatePause()});
 addEventListener('pageshow',()=>{parked=false;updatePause()});
 $('feedback').onclick = () => {
-  const lines = ['초키 WEB 02.44 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
+  const lines = ['초키 WEB 02.45 · '+(sample?'검토 예시':('문장 '+(bank.indexOf(sentences[idx])+1)))+' · '+names[mode]];
   for (const m of modes) {
     const r = scores[scoreKey(m)];
     if (r) lines.push(names[m]+'  '+r.sec+'초 · '+r.n+'타 · 지우기 '+r.del+'회');
@@ -1568,7 +1702,7 @@ function practiceSync() {
     if(!active){
       if(start!=null && press>0)return;
       origin=now;
-      active={id:random(16),version:'02.44',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
+      active={id:random(16),version:'02.45',round:familiar.length ? (familiar[idx]?1:0) : 2,mode,sentence:bank.indexOf(sentences[idx]),at:Date.now(),events:[]};
     }
     active.events.push([Math.round(now-origin),kind,...values]);
   }
@@ -1576,6 +1710,9 @@ function practiceSync() {
   for(const box of [$('pad'),$('cands')]){
     box.addEventListener('pointerdown',e=>{
       if(!enabled || end!==null)return;
+      // Number and symbol keys have no matching practice targets. A key
+      // index or touch here could disclose an unrelated number.
+      if(extraPad||e.target.closest('.panel-switch'))return;
       const b=e.target.closest('button'), rect=(b||box).getBoundingClientRect();
       const norm=x=>Math.max(0,Math.min(10000,Math.round(x*10000)));
       const region=box.id==='cands'?3:direct?2:mode==='big16'?0:1;
